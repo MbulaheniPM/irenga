@@ -15,10 +15,11 @@ Local D1 data is stored under `.wrangler/` and is not committed.
 ## Cloudflare deployment
 
 1. Run `npx wrangler login` to authorize Wrangler with your Cloudflare account.
-2. Run `npm run deploy`. Wrangler provisions the Worker and the configured D1 database if they do not already exist.
-3. Apply the schema to the remote database with `npm run db:migrate:remote`.
-4. Run `npm run deploy` again and open the Worker URL.
-5. Add the Resend sender address and API key as Cloudflare Worker secrets:
+2. Register a `workers.dev` subdomain in the Cloudflare dashboard before deploying.
+3. If deploying to a different Cloudflare account, create a D1 database with `npx wrangler d1 create irenga-db` and update `database_id` in `wrangler.jsonc` with the returned ID.
+4. Apply the schema to the remote database with `npm run db:migrate:remote`.
+5. Run `npm run deploy` and open the Worker URL.
+6. Add the Resend sender address and API key as Cloudflare Worker secrets:
    - `npx wrangler secret put EMAIL_FROM`
    - `npx wrangler secret put RESEND_API_KEY`
 
