@@ -11,6 +11,7 @@
     {
       "binding": "DB",
       "database_name": "irenga-db",
+      "database_id": "534b9b80-4cf9-40e0-945b-4b2e35deaad8",
       "migrations_dir": "migrations"
     }
   ]
