@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en-ZA">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f7f3">
+    <meta name="description" content="irenga makes pricing and invoicing simple for South African small businesses.">
+    <title>irenga — Invoicing made simple</title>
+    <link rel="icon" type="image/svg+xml" href="irenga-logo.svg">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="auth-screen" id="auth-screen">
+      <section class="auth-card" aria-labelledby="auth-title">
+        <img class="auth-logo" src="irenga-logo.svg" alt="irenga">
+        <p class="eyebrow">YOUR BUSINESS, IN GOOD HANDS</p>
+        <h1 id="auth-title">Welcome back</h1>
+        <p class="auth-subtitle" id="auth-subtitle">Sign in to keep your business moving.</p>
+        <form id="signin-form">
+          <label class="field">Email address<input id="signin-email" type="email" autocomplete="email" required></label>
+          <label class="field">Password<input id="signin-password" type="password" autocomplete="current-password" required></label>
+          <div class="form-error hidden" id="signin-error" role="alert"></div>
+          <div class="auth-notice hidden" id="signin-message" role="status"></div>
+          <button class="button button-primary auth-submit" type="submit">Sign in</button>
+          <button class="auth-inline-link" id="forgot-password" type="button">Forgot your password?</button>
+        </form>
+        <form id="signup-form" class="hidden">
+          <label class="field">Your name<input id="signup-name" type="text" autocomplete="name" maxlength="100" required></label>
+          <label class="field">Business name<input id="signup-business" type="text" autocomplete="organization" maxlength="120" required></label>
+          <label class="field">Email address<input id="signup-email" type="email" autocomplete="email" required></label>
+          <label class="field">Password<input id="signup-password" type="password" autocomplete="new-password" minlength="12" required><small>Use at least 12 characters.</small></label>
+          <div class="form-error hidden" id="signup-error" role="alert"></div>
+          <button class="button button-primary auth-submit" type="submit">Create account</button>
+        </form>
+        <form id="verification-form" class="hidden">
+          <p class="auth-subtitle">Check your inbox for a verification link. You need to verify your email before signing in.</p>
+          <label class="field">Email address<input id="verification-email" type="email" autocomplete="email" required></label>
+          <div class="form-error hidden" id="verification-error" role="alert"></div>
+          <div class="auth-notice hidden" id="verification-message" role="status"></div>
+          <button class="button button-primary auth-submit" id="resend-verification" type="button">Resend verification link</button>
+          <button class="auth-inline-link auth-back" type="button" data-auth-back>Back to sign in</button>
+        </form>
+        <form id="forgot-form" class="hidden">
+          <p class="auth-subtitle">We’ll email a password reset link if a verified account uses this address.</p>
+          <label class="field">Email address<input id="forgot-email" type="email" autocomplete="email" required></label>
+          <div class="form-error hidden" id="forgot-error" role="alert"></div>
+          <div class="auth-notice hidden" id="forgot-message" role="status"></div>
+          <button class="button button-primary auth-submit" type="submit">Send reset link</button>
+          <button class="auth-inline-link auth-back" type="button" data-auth-back>Back to sign in</button>
+        </form>
+        <form id="reset-form" class="hidden">
+          <p class="auth-subtitle">Choose a new password with at least 12 characters.</p>
+          <label class="field">New password<input id="reset-password" type="password" autocomplete="new-password" minlength="12" required></label>
+          <div class="form-error hidden" id="reset-error" role="alert"></div>
+          <button class="button button-primary auth-submit" type="submit">Set new password</button>
+          <button class="auth-inline-link auth-back" type="button" data-auth-back>Back to sign in</button>
+        </form>
+        <button class="auth-switch" id="auth-switch" type="button">New to irenga? Create an account</button>
+      </section>
+    </main>
+    <div class="app-shell hidden" id="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" id="brand-home" href="/" aria-label="irenga home">
+          <img class="brand-logo" src="irenga-logo.svg" alt="irenga">
+        </a>
+        <div class="workspace-label">WORKSPACE</div>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-page="overview"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg>Overview</button>
+          <button class="nav-link" data-page="invoices"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.75h7l3 3V17H5z"/><path d="M12 2.75v3h3M8 9h4M8 12h4"/></svg>Invoices<span class="nav-count" id="invoice-count">0</span></button>
+          <button class="nav-link" data-page="clients"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3"/><path d="M2.5 16c.4-2.5 2-3.8 4.5-3.8s4.1 1.3 4.5 3.8M13 4.5a2.7 2.7 0 0 1 0 5.2M14 12.5c2 .2 3.2 1.4 3.5 3.5"/></svg>Customers</button>
+          <button class="nav-link" data-page="prices"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9V4h5l8.5 8.5-4 4z"/><circle cx="6.3" cy="7.3" r=".8"/></svg>Price list</button>
+          <button class="nav-link" data-page="reports"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17V3M3 17h15"/><path d="m6 13 3-3 2 2 5-6"/></svg>Reports</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="help-card">
+            <div class="help-icon">?</div>
+            <strong>Need a hand?</strong>
+            <p>We’re here to help you grow.</p>
+            <a href="mailto:hello@irenga.co.za">Get in touch <span>↗</span></a>
+          </div>
+          <div class="profile-button">
+            <span class="avatar" id="account-avatar">IR</span>
+            <span class="profile-copy"><strong id="account-name">Your account</strong><small id="account-email"></small></span>
+          </div>
+          <button class="logout-button" id="logout-button" type="button">Sign out</button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobile-menu" aria-label="Open navigation">☰</button>
+          <div class="breadcrumbs">Workspace <span>/</span> <strong id="breadcrumb-current">Overview</strong></div>
+          <div class="topbar-actions">
+            <span class="today-label" id="today-label"></span>
+            <button class="icon-button notification-button" aria-label="Notifications"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 7.5a5.5 5.5 0 0 0-11 0c0 6-2 6-2 7.5h15c0-1.5-2-1.5-2-7.5ZM8 17h4"/></svg><i></i></button>
+            <span class="top-avatar" id="top-avatar">IR</span>
+          </div>
+        </header>
+
+        <div class="page-wrap">
+          <section class="page-heading">
+            <div>
+              <p class="eyebrow" id="greeting">MONDAY, 12 MAY 2025</p>
+              <h1 id="page-title">Your business at a glance</h1>
+              <p class="page-subtitle" id="page-subtitle">Here’s what’s happening with your business today.</p>
+            </div>
+            <button class="button button-primary" id="new-invoice-button"><span class="plus">＋</span> New invoice</button>
+          </section>
+
+          <section class="stats-grid" id="stats-grid" aria-label="Business summary">
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-label">Total revenue</span><span class="stat-icon mint">R</span></div>
+              <div class="stat-value" id="stat-revenue">R 0.00</div>
+              <div class="stat-foot"><span>From paid invoices</span></div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-label">Outstanding</span><span class="stat-icon peach"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 5.5V10l3 2"/></svg></span></div>
+              <div class="stat-value" id="stat-outstanding">R 0.00</div>
+              <div class="stat-foot"><span class="stat-note" id="overdue-label">0 overdue</span><span>across your invoices</span></div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-label">Invoices tracked</span><span class="stat-icon lavender"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.75h7l3 3V17H5z"/><path d="M12 2.75v3h3M8 9h4M8 12h4"/></svg></span></div>
+              <div class="stat-value" id="stat-invoices">0</div>
+              <div class="stat-foot"><span>Across all statuses</span></div>
+            </article>
+          </section>
+
+          <section class="panel trend-panel" id="trend-panel">
+            <div class="panel-heading">
+              <div><h2>Invoice activity</h2><p>Issued and paid invoice totals over the last six months</p></div>
+              <div class="chart-legend"><span class="legend-issued"></span>Issued <span class="legend-paid"></span>Paid</div>
+            </div>
+            <div class="trend-chart-wrap"><svg id="overview-chart" viewBox="0 0 760 230" role="img" aria-label="Monthly issued and paid invoice totals"></svg></div>
+            <p class="chart-note">Paid totals use the date an invoice was marked paid.</p>
+          </section>
+
+          <section class="content-grid" id="overview-content">
+            <article class="panel invoices-panel">
+              <div class="panel-heading">
+                <div><h2>Recent invoices</h2><p>A quick look at your latest activity</p></div>
+                <button class="text-button" data-navigate="invoices">View all <span>→</span></button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>ISSUED</th><th>AMOUNT</th><th>STATUS</th><th></th></tr></thead>
+                  <tbody id="recent-invoices"></tbody>
+                </table>
+              </div>
+              <div class="empty-state hidden" id="recent-empty"><span class="empty-icon">▤</span><strong>No invoices yet</strong><p>Create your first invoice and it’ll show up here.</p><button class="button button-secondary" data-create-invoice>Create an invoice</button></div>
+            </article>
+
+            <aside class="right-column">
+              <article class="panel cashflow-panel">
+                <div class="panel-heading compact"><div><h2>Payment status</h2><p>Invoice totals by status</p></div><button class="text-button" data-navigate="invoices">View invoices <span>→</span></button></div>
+                <div class="payment-breakdown">
+                  <div class="payment-row"><span><i class="payment-dot paid-dot"></i>Paid</span><strong id="collection-paid">R 0.00</strong></div>
+                  <div class="payment-row"><span><i class="payment-dot pending-dot"></i>Awaiting payment</span><strong id="collection-pending">R 0.00</strong></div>
+                  <div class="payment-row"><span><i class="payment-dot overdue-dot"></i>Overdue</span><strong id="collection-overdue">R 0.00</strong></div>
+                </div>
+              </article>
+              <article class="tip-card">
+                <div class="tip-top"><span class="tip-mark">i</span><span>BUSINESS TIP</span></div>
+                <h3>Keep your prices close</h3>
+                <p>Add your services and rates to the price list, then use them whenever you create an invoice.</p>
+                <button class="tip-link" data-navigate="prices">Open price list <span>→</span></button>
+              </article>
+            </aside>
+          </section>
+
+          <section class="panel full-panel hidden" id="invoices-page">
+            <div class="panel-heading list-heading"><div><h2>All invoices</h2><p>Keep track of every payment, all in one place.</p></div><button class="button button-primary" data-create-invoice><span class="plus">＋</span> New invoice</button></div>
+            <div class="list-controls"><label class="search-box"><span>⌕</span><input id="invoice-search" type="search" placeholder="Search invoices or clients"></label><select id="invoice-filter" aria-label="Filter invoices"><option value="all">All statuses</option><option value="Paid">Paid</option><option value="Pending">Pending</option><option value="Overdue">Overdue</option></select></div>
+            <div class="table-wrap"><table><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>ISSUED</th><th>DUE DATE</th><th>AMOUNT</th><th>STATUS</th><th></th></tr></thead><tbody id="all-invoices"></tbody></table></div>
+            <div class="empty-state hidden" id="invoices-empty"><span class="empty-icon">▤</span><strong>No invoices found</strong><p>Try a different search or create a new invoice.</p><button class="button button-secondary" data-create-invoice>Create an invoice</button></div>
+          </section>
+
+          <section class="panel full-panel hidden" id="clients-page">
+            <div class="panel-heading list-heading">
+              <div><h2>Your customers</h2><p>Good relationships start with good records.</p></div>
+              <div class="customer-actions">
+                <button class="button button-secondary" id="export-clients-button" type="button">Export CSV</button>
+                <button class="button button-secondary" id="import-clients-button" type="button">Import CSV</button>
+                <input class="hidden" id="client-import-file" type="file" accept=".csv,text/csv">
+                <button class="button button-primary" id="add-client-button" type="button"><span class="plus">＋</span> Add customer</button>
+              </div>
+            </div>
+            <div class="list-controls"><label class="search-box"><span>⌕</span><input id="client-search" type="search" placeholder="Search your clients"></label></div>
+            <div class="client-grid" id="client-list"></div>
+            <div class="empty-state hidden" id="clients-empty"><span class="empty-icon">♙</span><strong>No customers yet</strong><p>Add a customer manually or import a CSV file.</p><button class="button button-secondary" data-add-client>Add a customer</button></div>
+          </section>
+
+          <section class="panel full-panel hidden" id="prices-page">
+            <div class="panel-heading list-heading"><div><h2>Price list</h2><p>Your services and products, ready to add to an invoice.</p></div><button class="button button-primary" id="add-service-button"><span class="plus">＋</span> Add item</button></div>
+            <div class="price-grid" id="price-list"></div>
+            <div class="empty-state hidden" id="prices-empty"><span class="empty-icon">◇</span><strong>Your price list is empty</strong><p>Add your services or products to build invoices faster.</p><button class="button button-secondary" data-add-service>Add an item</button></div>
+          </section>
+
+          <section class="panel full-panel hidden" id="reports-page">
+            <div class="panel-heading"><div><h2>Business at a glance</h2><p>A simple snapshot of your invoicing activity.</p></div></div>
+            <div class="report-grid">
+              <div class="report-card"><span>Collected revenue</span><strong id="report-paid">R 0.00</strong><small>Paid invoices</small></div>
+              <div class="report-card"><span>Still to collect</span><strong id="report-unpaid">R 0.00</strong><small>Pending and overdue</small></div>
+              <div class="report-card"><span>Average invoice</span><strong id="report-average">R 0.00</strong><small>Across all invoices</small></div>
+              <div class="report-card"><span>Customers</span><strong id="report-clients">0</strong><small>In your customer list</small></div>
+            </div>
+            <div class="report-chart">
+              <div class="panel-heading"><div><h2>Invoice activity by month</h2><p>Compare issued amounts with invoices currently marked paid.</p></div></div>
+              <div class="trend-chart-wrap"><svg id="reports-chart" viewBox="0 0 760 230" role="img" aria-label="Monthly issued and paid invoice totals"></svg></div>
+            </div>
+          </section>
+          <footer class="footer"><span>Made for the people who make things happen.</span><span>irenga · South Africa <b>♥</b></span></footer>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal-backdrop hidden" id="modal-backdrop">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-header"><div><p class="eyebrow">LET’S MAKE IT OFFICIAL</p><h2 id="modal-title">Create an invoice</h2></div><button class="close-button" id="close-modal" aria-label="Close dialog">×</button></div>
+        <form id="invoice-form">
+          <div class="form-grid">
+            <label class="field field-wide">Client<select id="invoice-client" required><option value="">Choose a client</option></select></label>
+            <label class="field">Issue date<input id="invoice-date" type="date" required></label>
+            <label class="field">Due date<input id="invoice-due" type="date" required></label>
+          </div>
+          <div class="line-items-heading"><span>ITEM</span><span>QTY</span><span>PRICE</span><span></span></div>
+          <div id="invoice-items"></div>
+          <button type="button" class="add-line-button" id="add-line-button">＋ Add a line item</button>
+          <div class="invoice-summary">
+            <label class="vat-toggle"><input type="checkbox" id="include-vat"><span class="toggle-ui"></span><span>Add VAT <small>(15%)</small></span></label>
+            <div class="totals"><div><span>Subtotal</span><strong id="invoice-subtotal">R 0.00</strong></div><div id="vat-row" class="hidden"><span>VAT (15%)</span><strong id="invoice-vat">R 0.00</strong></div><div class="total-row"><span>Total due</span><strong id="invoice-total">R 0.00</strong></div></div>
+          </div>
+          <label class="field notes-field">Note to client <textarea id="invoice-note" rows="2" placeholder="Thanks for your business!"></textarea></label>
+          <div class="form-error hidden" id="form-error" role="alert"></div>
+          <div class="modal-actions"><button type="button" class="button button-secondary" id="save-draft-button">Save as draft</button><button type="submit" class="button button-primary">Create invoice <span>→</span></button></div>
+        </form>
+      </section>
+    </div>
+    <div class="toast hidden" id="toast" role="status"></div>
+    <div class="modal-backdrop hidden" id="client-modal-backdrop">
+      <section class="modal client-modal" role="dialog" aria-modal="true" aria-labelledby="client-modal-title">
+        <div class="modal-header"><div><p class="eyebrow">CUSTOMER DETAILS</p><h2 id="client-modal-title">Add a customer</h2></div><button class="close-button" id="close-client-modal" type="button" aria-label="Close dialog">×</button></div>
+        <form id="client-form">
+          <label class="field">Customer name<input id="client-name" type="text" maxlength="120" required></label>
+          <label class="field">Email address<input id="client-email" type="email" maxlength="254"></label>
+          <label class="field">Phone number<input id="client-phone" type="tel" maxlength="40"></label>
+          <label class="field">Company or category<input id="client-company" type="text" maxlength="120"></label>
+          <div class="form-error hidden" id="client-form-error" role="alert"></div>
+          <div class="modal-actions"><button type="button" class="button button-secondary" id="cancel-client-modal">Cancel</button><button type="submit" class="button button-primary">Save customer</button></div>
+        </form>
+      </section>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>
