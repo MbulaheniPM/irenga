@@ -17,12 +17,13 @@
         <h1 id="auth-title">Welcome back</h1>
         <p class="auth-subtitle" id="auth-subtitle">Sign in to keep your business moving.</p>
         <form id="signin-form">
-          <label class="field">Email address<input id="signin-email" type="email" autocomplete="email" required></label>
+          <label class="field">Email or username<input id="signin-email" type="text" autocomplete="username" required></label>
           <label class="field">Password<input id="signin-password" type="password" autocomplete="current-password" required></label>
           <div class="form-error hidden" id="signin-error" role="alert"></div>
           <div class="auth-notice hidden" id="signin-message" role="status"></div>
           <button class="button button-primary auth-submit" type="submit">Sign in</button>
-          <button class="auth-inline-link" id="forgot-password" type="button">Forgot your password?</button>
+          <button class="auth-inline-link hidden" id="forgot-password" type="button">Forgot your password?</button>
+          <p class="auth-notice demo-hint" id="demo-login-hint">Shared demo login: Batman / 12345. Everyone can view and change this sample workspace; do not enter real customer data.</p>
         </form>
         <form id="signup-form" class="hidden">
           <label class="field">Your name<input id="signup-name" type="text" autocomplete="name" maxlength="100" required></label>
@@ -55,7 +56,7 @@
           <button class="button button-primary auth-submit" type="submit">Set new password</button>
           <button class="auth-inline-link auth-back" type="button" data-auth-back>Back to sign in</button>
         </form>
-        <button class="auth-switch" id="auth-switch" type="button">New to irenga? Create an account</button>
+        <button class="auth-switch hidden" id="auth-switch" type="button">New to irenga? Create an account</button>
       </section>
     </main>
     <div class="app-shell hidden" id="app-shell">
@@ -65,11 +66,11 @@
         </a>
         <div class="workspace-label">WORKSPACE</div>
         <nav class="main-nav" aria-label="Main navigation">
-          <button class="nav-link active" data-page="overview"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg>Overview</button>
-          <button class="nav-link" data-page="invoices"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.75h7l3 3V17H5z"/><path d="M12 2.75v3h3M8 9h4M8 12h4"/></svg>Invoices<span class="nav-count" id="invoice-count">0</span></button>
-          <button class="nav-link" data-page="clients"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3"/><path d="M2.5 16c.4-2.5 2-3.8 4.5-3.8s4.1 1.3 4.5 3.8M13 4.5a2.7 2.7 0 0 1 0 5.2M14 12.5c2 .2 3.2 1.4 3.5 3.5"/></svg>Customers</button>
-          <button class="nav-link" data-page="prices"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9V4h5l8.5 8.5-4 4z"/><circle cx="6.3" cy="7.3" r=".8"/></svg>Price list</button>
-          <button class="nav-link" data-page="reports"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17V3M3 17h15"/><path d="m6 13 3-3 2 2 5-6"/></svg>Reports</button>
+          <button class="nav-link active" data-page="overview" aria-label="Overview" title="Overview"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg><span class="nav-label">Overview</span></button>
+          <button class="nav-link" data-page="invoices" aria-label="Invoices" title="Invoices"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.75h7l3 3V17H5z"/><path d="M12 2.75v3h3M8 9h4M8 12h4"/></svg><span class="nav-label">Invoices</span><span class="nav-count" id="invoice-count">0</span></button>
+          <button class="nav-link" data-page="clients" aria-label="Customers" title="Customers"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3"/><path d="M2.5 16c.4-2.5 2-3.8 4.5-3.8s4.1 1.3 4.5 3.8M13 4.5a2.7 2.7 0 0 1 0 5.2M14 12.5c2 .2 3.2 1.4 3.5 3.5"/></svg><span class="nav-label">Customers</span></button>
+          <button class="nav-link" data-page="prices" aria-label="Price list" title="Price list"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9V4h5l8.5 8.5-4 4z"/><circle cx="6.3" cy="7.3" r=".8"/></svg><span class="nav-label">Price list</span></button>
+          <button class="nav-link" data-page="reports" aria-label="Reports" title="Reports"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17V3M3 17h15"/><path d="m6 13 3-3 2 2 5-6"/></svg><span class="nav-label">Reports</span></button>
         </nav>
         <div class="sidebar-bottom">
           <div class="help-card">
@@ -82,20 +83,23 @@
             <span class="avatar" id="account-avatar">IR</span>
             <span class="profile-copy"><strong id="account-name">Your account</strong><small id="account-email"></small></span>
           </div>
-          <button class="logout-button" id="logout-button" type="button">Sign out</button>
+          <button class="auth-inline-link hidden" id="verify-account-email" type="button">Verify email for account recovery</button>
+          <button class="logout-button" id="logout-button" type="button" aria-label="Sign out" title="Sign out">Sign out</button>
         </div>
       </aside>
 
       <main class="main-content">
         <header class="topbar">
           <button class="mobile-menu" id="mobile-menu" aria-label="Open navigation">☰</button>
-          <div class="breadcrumbs">Workspace <span>/</span> <strong id="breadcrumb-current">Overview</strong></div>
+          <div class="breadcrumbs">Dashboard <span>/</span> <strong id="breadcrumb-current">Overview</strong></div>
           <div class="topbar-actions">
             <span class="today-label" id="today-label"></span>
             <button class="icon-button notification-button" aria-label="Notifications"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 7.5a5.5 5.5 0 0 0-11 0c0 6-2 6-2 7.5h15c0-1.5-2-1.5-2-7.5ZM8 17h4"/></svg><i></i></button>
             <span class="top-avatar" id="top-avatar">IR</span>
           </div>
         </header>
+
+        <div class="demo-banner hidden" id="demo-banner" role="status">Shared demo workspace: everyone can view and change this sample data. Do not enter real customer information.</div>
 
         <div class="page-wrap">
           <section class="page-heading">
@@ -104,7 +108,10 @@
               <h1 id="page-title">Your business at a glance</h1>
               <p class="page-subtitle" id="page-subtitle">Here’s what’s happening with your business today.</p>
             </div>
-            <button class="button button-primary" id="new-invoice-button"><span class="plus">＋</span> New invoice</button>
+            <div class="dashboard-actions">
+              <button class="button button-secondary" id="dashboard-export-button" type="button">Export customers</button>
+              <button class="button button-primary" id="new-invoice-button"><span class="plus">＋</span> New invoice</button>
+            </div>
           </section>
 
           <section class="stats-grid" id="stats-grid" aria-label="Business summary">
@@ -123,36 +130,30 @@
               <div class="stat-value" id="stat-invoices">0</div>
               <div class="stat-foot"><span>Across all statuses</span></div>
             </article>
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-label">Customers</span><span class="stat-icon peach"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="3"/><path d="M2.5 16c.4-2.5 2-3.8 4.5-3.8s4.1 1.3 4.5 3.8M13 4.5a2.7 2.7 0 0 1 0 5.2M14 12.5c2 .2 3.2 1.4 3.5 3.5"/></svg></span></div>
+              <div class="stat-value" id="stat-clients">0</div>
+              <div class="stat-foot"><span>In your customer list</span></div>
+            </article>
           </section>
 
-          <section class="panel trend-panel" id="trend-panel">
-            <div class="panel-heading">
-              <div><h2>Invoice activity</h2><p>Issued and paid invoice totals over the last six months</p></div>
-              <div class="chart-legend"><span class="legend-issued"></span>Issued <span class="legend-paid"></span>Paid</div>
-            </div>
-            <div class="trend-chart-wrap"><svg id="overview-chart" viewBox="0 0 760 230" role="img" aria-label="Monthly issued and paid invoice totals"></svg></div>
-            <p class="chart-note">Paid totals use the date an invoice was marked paid.</p>
-          </section>
-
-          <section class="content-grid" id="overview-content">
-            <article class="panel invoices-panel">
+          <section class="dashboard-grid" id="overview-content">
+            <article class="panel trend-panel">
               <div class="panel-heading">
-                <div><h2>Recent invoices</h2><p>A quick look at your latest activity</p></div>
-                <button class="text-button" data-navigate="invoices">View all <span>→</span></button>
+                <div><h2>Revenue over time</h2><p>Invoice totals issued and paid over the last six months</p></div>
+                <div class="chart-legend"><span class="legend-issued"></span>Issued <span class="legend-paid"></span>Paid</div>
               </div>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>ISSUED</th><th>AMOUNT</th><th>STATUS</th><th></th></tr></thead>
-                  <tbody id="recent-invoices"></tbody>
-                </table>
-              </div>
-              <div class="empty-state hidden" id="recent-empty"><span class="empty-icon">▤</span><strong>No invoices yet</strong><p>Create your first invoice and it’ll show up here.</p><button class="button button-secondary" data-create-invoice>Create an invoice</button></div>
+              <div class="trend-chart-wrap"><svg id="overview-chart" viewBox="0 0 760 230" role="img" aria-label="Monthly issued and paid invoice totals"></svg></div>
+              <p class="chart-note">Paid totals use the date an invoice was marked paid.</p>
             </article>
 
-            <aside class="right-column">
-              <article class="panel cashflow-panel">
-                <div class="panel-heading compact"><div><h2>Payment status</h2><p>Invoice totals by status</p></div><button class="text-button" data-navigate="invoices">View invoices <span>→</span></button></div>
-                <div class="payment-breakdown">
+            <aside class="right-column dashboard-side">
+              <article class="panel distribution-panel">
+                <div class="panel-heading compact"><div><h2>Sales distribution</h2><p>Invoice value by payment status</p></div></div>
+                <div class="distribution-ring" id="payment-distribution" role="img" aria-label="No invoice payments recorded">
+                  <div class="distribution-center"><strong id="payment-paid-percent">0%</strong><span>collected</span></div>
+                </div>
+                <div class="payment-breakdown distribution-breakdown">
                   <div class="payment-row"><span><i class="payment-dot paid-dot"></i>Paid</span><strong id="collection-paid">R 0.00</strong></div>
                   <div class="payment-row"><span><i class="payment-dot pending-dot"></i>Awaiting payment</span><strong id="collection-pending">R 0.00</strong></div>
                   <div class="payment-row"><span><i class="payment-dot overdue-dot"></i>Overdue</span><strong id="collection-overdue">R 0.00</strong></div>
@@ -165,6 +166,20 @@
                 <button class="tip-link" data-navigate="prices">Open price list <span>→</span></button>
               </article>
             </aside>
+          </section>
+
+          <section class="panel invoices-panel recent-invoices-panel" id="recent-invoices-panel">
+              <div class="panel-heading">
+                <div><h2>Recent invoices</h2><p>A quick look at your latest activity</p></div>
+                <button class="text-button" data-navigate="invoices">View all <span>→</span></button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>ISSUED</th><th>AMOUNT</th><th>STATUS</th><th></th></tr></thead>
+                  <tbody id="recent-invoices"></tbody>
+                </table>
+              </div>
+              <div class="empty-state hidden" id="recent-empty"><span class="empty-icon">▤</span><strong>No invoices yet</strong><p>Create your first invoice and it’ll show up here.</p><button class="button button-secondary" data-create-invoice>Create an invoice</button></div>
           </section>
 
           <section class="panel full-panel hidden" id="invoices-page">

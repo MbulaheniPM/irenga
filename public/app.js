@@ -19,6 +19,7 @@ let data = emptyData();
 let currentUser = null;
 let toastTimer;
 let pendingResetToken = "";
+let emailAuthEnabled = false;
 
 async function apiRequest(path, options = {}) {
   const headers = new Headers(options.headers || {});
@@ -68,7 +69,8 @@ function setAuthMode(mode) {
   };
   Object.entries(forms).forEach(([name, id]) => byId(id).classList.toggle("hidden", name !== mode));
   const signup = mode === "signup";
-  const showSwitcher = mode === "signin" || signup;
+  const showSwitcher = emailAuthEnabled && (mode === "signin" || signup);
+  const showSubtitle = mode === "signin" || signup;
   const titles = {
     signin: "Welcome back",
     signup: "Start your business workspace",
@@ -77,12 +79,13 @@ function setAuthMode(mode) {
     reset: "Choose a new password"
   };
   byId("auth-title").textContent = titles[mode] || titles.signin;
-  byId("auth-subtitle").classList.toggle("hidden", !showSwitcher);
+  byId("auth-subtitle").classList.toggle("hidden", !showSubtitle);
   byId("auth-subtitle").textContent = signup
     ? "One secure place for your customers, invoices, and business activity."
-    : "Sign in to keep your business moving.";
+    : emailAuthEnabled ? "Sign in to keep your business moving." : "Sign in to explore the shared demo workspace.";
   byId("auth-switch").classList.toggle("hidden", !showSwitcher);
   byId("auth-switch").textContent = signup ? "Already have an account? Sign in" : "New to irenga? Create an account";
+  byId("forgot-password").classList.toggle("hidden", mode !== "signin" || !emailAuthEnabled);
   ["signin-error", "signup-error", "verification-error", "forgot-error", "reset-error"]
     .forEach((id) => byId(id).classList.add("hidden"));
   ["signin-message", "verification-message", "forgot-message"]
@@ -98,7 +101,9 @@ async function showApp(user) {
   const firstName = displayName.split(/\s+/)[0];
   const initialsText = initials(displayName) || "IR";
   byId("account-name").textContent = user.businessName;
-  byId("account-email").textContent = user.email;
+  byId("account-email").textContent = user.isDemo ? "Shared demo account" : user.email;
+  byId("verify-account-email").classList.toggle("hidden", user.isDemo || user.emailVerified);
+  byId("demo-banner").classList.toggle("hidden", !user.isDemo);
   byId("account-avatar").textContent = initialsText;
   byId("top-avatar").textContent = initialsText;
   byId("sidebar").classList.remove("open");
@@ -107,8 +112,7 @@ async function showApp(user) {
   const now = new Date();
   byId("today-label").textContent = now.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
   byId("greeting").textContent = now.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).toUpperCase();
-  const hour = now.getHours();
-  byId("page-title").textContent = `${hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}, ${firstName}`;
+  byId("page-title").textContent = `Welcome back, ${firstName}!`;
   renderAll();
 }
 
@@ -128,11 +132,25 @@ function renderStats() {
   byId("stat-revenue").textContent = money.format(paid);
   byId("stat-outstanding").textContent = money.format(unpaid);
   byId("stat-invoices").textContent = String(data.invoices.length);
+  byId("stat-clients").textContent = String(data.clients.length);
   byId("overdue-label").textContent = `${overdue} overdue`;
   byId("invoice-count").textContent = String(data.invoices.length);
-  byId("collection-paid").textContent = money.format(totalForStatus("Paid"));
-  byId("collection-pending").textContent = money.format(totalForStatus("Pending"));
-  byId("collection-overdue").textContent = money.format(totalForStatus("Overdue"));
+  const paidTotal = totalForStatus("Paid");
+  const pendingTotal = totalForStatus("Pending");
+  const overdueTotal = totalForStatus("Overdue");
+  byId("collection-paid").textContent = money.format(paidTotal);
+  byId("collection-pending").textContent = money.format(pendingTotal);
+  byId("collection-overdue").textContent = money.format(overdueTotal);
+  const activeTotal = paidTotal + pendingTotal + overdueTotal;
+  const paidEnd = activeTotal ? (paidTotal / activeTotal) * 100 : 0;
+  const pendingEnd = activeTotal ? ((paidTotal + pendingTotal) / activeTotal) * 100 : 0;
+  const paidPercent = Math.round(paidEnd);
+  const distribution = byId("payment-distribution");
+  distribution.style.background = activeTotal
+    ? `conic-gradient(#2c7358 0 ${paidEnd}%, #e5ae60 ${paidEnd}% ${pendingEnd}%, #e8745d ${pendingEnd}% 100%)`
+    : "conic-gradient(#e9ece5 0 100%)";
+  distribution.setAttribute("aria-label", `${paidPercent}% of invoiced value collected`);
+  byId("payment-paid-percent").textContent = `${paidPercent}%`;
   byId("report-paid").textContent = money.format(paid);
   byId("report-unpaid").textContent = money.format(unpaid);
   byId("report-average").textContent = money.format(data.invoices.length ? data.invoices.reduce((sum, invoice) => sum + invoice.total, 0) / data.invoices.length : 0);
@@ -157,7 +175,7 @@ function renderChart(target) {
       if (paidMonth) paidMonth.paid += invoice.total;
     }
   });
-  const maxAmount = Math.max(0, ...months.map((month) => month.issued));
+  const maxAmount = Math.max(0, ...months.map((month) => Math.max(month.issued, month.paid)));
   const axisMax = Math.max(1000, Math.ceil(maxAmount / 1000) * 1000);
   const left = 64;
   const top = 16;
@@ -169,18 +187,30 @@ function renderChart(target) {
     const label = compactMoney.format(axisMax * (1 - index / 4));
     return `<line class="chart-grid-line" x1="${left}" y1="${y}" x2="${left + plotWidth}" y2="${y}"></line><text class="chart-axis-label" x="${left - 10}" y="${y + 4}" text-anchor="end">${escapeHTML(label)}</text>`;
   }).join("");
-  const groups = months.map((month, index) => {
-    const center = left + (plotWidth * (index + 0.5)) / months.length;
-    const issuedHeight = (month.issued / axisMax) * plotHeight;
-    const paidHeight = (month.paid / axisMax) * plotHeight;
-    const barWidth = 22;
-    const issuedX = center - barWidth - 3;
-    const paidX = center + 3;
-    const issuedY = baseline - issuedHeight;
-    const paidY = baseline - paidHeight;
-    return `<g><rect class="chart-bar-issued" x="${issuedX}" y="${issuedY}" width="${barWidth}" height="${issuedHeight}" rx="5"><title>${escapeHTML(month.label)} issued: ${escapeHTML(money.format(month.issued))}</title></rect><rect class="chart-bar-paid" x="${paidX}" y="${paidY}" width="${barWidth}" height="${paidHeight}" rx="5"><title>${escapeHTML(month.label)} paid: ${escapeHTML(money.format(month.paid))}</title></rect><text class="chart-month-label" x="${center}" y="${baseline + 25}">${escapeHTML(month.label)}</text></g>`;
+  const pointFor = (month, index, key) => ({
+    x: left + (plotWidth * (index + 0.5)) / months.length,
+    y: baseline - (month[key] / axisMax) * plotHeight
+  });
+  const series = (key, className) => {
+    const points = months.map((month, index) => pointFor(month, index, key));
+    const path = points.map((point, index) => `${index ? "L" : "M"}${point.x},${point.y}`).join(" ");
+    const markers = points.map((point, index) => {
+      const month = months[index];
+      return `<circle class="${className}-point" cx="${point.x}" cy="${point.y}" r="3.5"><title>${escapeHTML(month.label)} ${key}: ${escapeHTML(money.format(month[key]))}</title></circle>`;
+    }).join("");
+    return `<path class="${className}" d="${path}"></path>${markers}`;
+  };
+  const monthLabels = months.map((month, index) => {
+    const x = left + (plotWidth * (index + 0.5)) / months.length;
+    return `<text class="chart-month-label" x="${x}" y="${baseline + 25}">${escapeHTML(month.label)}</text>`;
   }).join("");
-  chart.innerHTML = `${gridLines}<line class="chart-grid-line" x1="${left}" y1="${baseline}" x2="${left + plotWidth}" y2="${baseline}"></line>${groups}`;
+  const firstPoint = pointFor(months[0], 0, "issued");
+  const lastPoint = pointFor(months[months.length - 1], months.length - 1, "issued");
+  const issuedArea = `M${firstPoint.x},${baseline} ${months.map((month, index) => {
+    const point = pointFor(month, index, "issued");
+    return `L${point.x},${point.y}`;
+  }).join(" ")} L${lastPoint.x},${baseline} Z`;
+  chart.innerHTML = `${gridLines}<path class="chart-area-issued" d="${issuedArea}"></path>${series("issued", "chart-line-issued")}${series("paid", "chart-line-paid")}<line class="chart-grid-line" x1="${left}" y1="${baseline}" x2="${left + plotWidth}" y2="${baseline}"></line>${monthLabels}`;
 }
 
 function renderCharts() {
@@ -257,10 +287,10 @@ function navigate(page) {
   const [label, title, subtitle] = pageDetails[page] || pageDetails.overview;
   document.querySelectorAll(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.page === page));
   byId("breadcrumb-current").textContent = label;
-  byId("page-title").textContent = title || `${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 18 ? "Good afternoon" : "Good evening"}, ${(currentUser.name || currentUser.businessName).split(/\s+/)[0]}`;
+  byId("page-title").textContent = title || `Welcome back, ${(currentUser.name || currentUser.businessName).split(/\s+/)[0]}!`;
   byId("page-subtitle").textContent = subtitle;
   byId("overview-content").classList.toggle("hidden", page !== "overview");
-  byId("trend-panel").classList.toggle("hidden", page !== "overview");
+  byId("recent-invoices-panel").classList.toggle("hidden", page !== "overview");
   ["invoices", "clients", "prices", "reports"].forEach((name) => byId(`${name}-page`).classList.toggle("hidden", page !== name));
   byId("stats-grid").classList.toggle("hidden", page !== "overview");
   byId("sidebar").classList.remove("open");
@@ -552,6 +582,13 @@ async function removeClient(clientId) {
 async function initialize() {
   const now = new Date();
   byId("today-label").textContent = now.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" });
+  let configError = "";
+  try {
+    const config = await apiRequest("/api/config");
+    emailAuthEnabled = config.emailAuthEnabled === true;
+  } catch (error) {
+    configError = error.message;
+  }
   const pageUrl = new URL(window.location.href);
   const verificationToken = pageUrl.searchParams.get("verify");
   pendingResetToken = pageUrl.searchParams.get("reset") || "";
@@ -581,11 +618,17 @@ async function initialize() {
       await showApp(result.user);
     } else {
       setAuthMode("signin");
+      if (configError) {
+        byId("signin-error").textContent = `Account options could not be loaded: ${configError}`;
+        byId("signin-error").classList.remove("hidden");
+      }
     }
   } catch (error) {
     setAuthMode("signin");
-    if (error.status !== 401) {
-      byId("signin-error").textContent = error.message;
+    if (error.status !== 401 || configError) {
+      byId("signin-error").textContent = configError
+        ? `Account options could not be loaded: ${configError}`
+        : error.message;
       byId("signin-error").classList.remove("hidden");
     }
   }
@@ -630,6 +673,11 @@ byId("signup-form").addEventListener("submit", async (event) => {
         password: byId("signup-password").value
       }
     });
+    if (result.user) {
+      byId("signup-password").value = "";
+      await showApp(result.user);
+      return;
+    }
     byId("verification-email").value = byId("signup-email").value.trim();
     setAuthMode("verify");
     byId("verification-message").textContent = result.message;
@@ -709,6 +757,17 @@ byId("logout-button").addEventListener("click", async () => {
     showToast(error.message);
   }
 });
+byId("verify-account-email").addEventListener("click", async () => {
+  try {
+    const result = await apiRequest("/api/auth/verification", {
+      method: "POST",
+      body: { email: currentUser.email }
+    });
+    showToast(result.message);
+  } catch (error) {
+    showToast(error.message);
+  }
+});
 document.querySelectorAll(".nav-link").forEach((link) => link.addEventListener("click", () => navigate(link.dataset.page)));
 document.querySelectorAll("[data-navigate]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.navigate)));
 document.querySelectorAll("#new-invoice-button, [data-create-invoice]").forEach((button) => button.addEventListener("click", openInvoiceModal));
@@ -753,6 +812,7 @@ document.querySelector("[data-add-client]").addEventListener("click", openClient
 byId("import-clients-button").addEventListener("click", () => byId("client-import-file").click());
 byId("client-import-file").addEventListener("change", (event) => importClientsFile(event.target.files[0]));
 byId("export-clients-button").addEventListener("click", exportClientsCsv);
+byId("dashboard-export-button").addEventListener("click", exportClientsCsv);
 byId("add-service-button").addEventListener("click", addService);
 document.querySelector("[data-add-service]").addEventListener("click", addService);
 byId("mobile-menu").addEventListener("click", () => byId("sidebar").classList.toggle("open"));

@@ -9,6 +9,10 @@ class TestD1 {
     this.tokens = new Map();
     this.sessions = new Map();
     this.limits = new Map();
+    this.clients = [];
+    this.services = [];
+    this.invoices = [];
+    this.items = [];
   }
 
   prepare(sql) {
@@ -22,6 +26,9 @@ class TestD1 {
       },
       first() {
         return database.first(this.sql, this.values);
+      },
+      all() {
+        return database.all(this.sql, this.values);
       },
       run() {
         return database.run(this.sql, this.values);
@@ -65,6 +72,7 @@ class TestD1 {
         id: user.id,
         name: user.name,
         email: user.email,
+        email_verified: user.email_verified,
         business_id: user.business_id,
         business_name: business.name,
         token_hash: tokenHash
@@ -77,15 +85,38 @@ class TestD1 {
         id: user.id,
         name: user.name,
         email: user.email,
+        email_verified: user.email_verified,
         business_name: business.name
       } : null;
+    }
+    if (sql.includes("FROM businesses WHERE id = ?")) {
+      const business = this.businesses.get(values[0]);
+      return business ? { name: business.name } : null;
     }
     if (sql.includes("FROM users WHERE email = ?")) {
       const user = this.users.get(String(values[0]).toLowerCase());
       if (!user || (sql.includes("email_verified = 1") && !user.email_verified)) return null;
-      return { id: user.id, email: user.email, email_verified: user.email_verified };
+      return user;
     }
     throw new Error(`Unexpected first() query: ${sql}`);
+  }
+
+  async all(sql, values) {
+    sql = sql.replace(/\s+/g, " ").trim();
+    const businessId = values[0];
+    if (sql.includes("FROM clients WHERE business_id = ?")) {
+      return { results: this.clients.filter((item) => item.business_id === businessId) };
+    }
+    if (sql.includes("FROM services WHERE business_id = ?")) {
+      return { results: this.services.filter((item) => item.business_id === businessId) };
+    }
+    if (sql.includes("FROM invoices WHERE business_id = ?")) {
+      return { results: this.invoices.filter((item) => item.business_id === businessId) };
+    }
+    if (sql.includes("FROM invoice_items WHERE business_id = ?")) {
+      return { results: this.items.filter((item) => item.business_id === businessId) };
+    }
+    throw new Error(`Unexpected all() query: ${sql}`);
   }
 
   async run(sql, values) {
@@ -98,7 +129,15 @@ class TestD1 {
     if (sql.includes("INSERT INTO users")) {
       const [id, business_id, name, email, password_hash, password_salt] = values;
       if (this.users.has(email)) throw new Error("UNIQUE constraint failed: users.email");
-      this.users.set(email, { id, business_id, name, email, password_hash, password_salt, email_verified: 0 });
+      this.users.set(email, {
+        id,
+        business_id,
+        name,
+        email,
+        password_hash,
+        password_salt,
+        email_verified: 0
+      });
       return { meta: { changes: 1 } };
     }
     if (sql.includes("DELETE FROM auth_tokens WHERE user_id = ? AND purpose = ?")) {
@@ -225,7 +264,9 @@ test("signup verifies email before issuing a session and reset invalidates sessi
     const activeSession = await worker.fetch(new Request("https://irenga.test/api/auth/me", {
       headers: { Cookie: sessionCookie }
     }), env, ctx);
-    assert.equal((await activeSession.json()).user.email, "test@example.test");
+    const activeSessionResult = await activeSession.json();
+    assert.equal(activeSessionResult.user.email, "test@example.test");
+    assert.equal(activeSessionResult.user.emailVerified, true);
 
     const resetRequest = await worker.fetch(authRequest("/api/auth/password-reset/request", {
       email: "test@example.test"
@@ -256,7 +297,7 @@ test("signup verifies email before issuing a session and reset invalidates sessi
   }
 });
 
-test("signup fails closed without email configuration and limits repeated attempts", async () => {
+test("signup remains disabled without email delivery and limits repeated attempts", async () => {
   const db = new TestD1();
   const env = { DB: db };
   let response;
@@ -277,4 +318,63 @@ test("signup fails closed without email configuration and limits repeated attemp
   }), env);
   assert.equal(response.status, 429);
   assert.equal(db.users.size, 0);
+});
+
+test("shared demo login is available without email and reads only its own workspace data", async () => {
+  const db = new TestD1();
+  const demoBusinessId = "irenga-demo-business";
+  db.businesses.set(demoBusinessId, { id: demoBusinessId, name: "irenga Demo Workspace" });
+  db.users.set("demo@irenga.invalid", {
+    id: "irenga-demo-user",
+    business_id: demoBusinessId,
+    name: "Batman",
+    email: "demo@irenga.invalid",
+    email_verified: 1
+  });
+  db.clients.push(
+    { id: "demo-client", business_id: demoBusinessId, name: "Sample Customer" },
+    { id: "private-client", business_id: "another-business", name: "Private Customer" }
+  );
+
+  const login = await worker.fetch(authRequest("/api/auth/login", {
+    email: "Batman",
+    password: "12345"
+  }), { DB: db });
+  assert.equal(login.status, 200, await login.clone().text());
+  const result = await login.json();
+  assert.equal(result.user.id, "irenga-demo-user");
+  assert.equal(result.user.isDemo, true);
+  assert.equal(result.user.emailVerified, true);
+  const sessionCookie = login.headers.get("Set-Cookie").split(";")[0];
+
+  const activeSession = await worker.fetch(new Request("https://irenga.test/api/auth/me", {
+    headers: { Cookie: sessionCookie }
+  }), { DB: db });
+  assert.equal((await activeSession.json()).user.isDemo, true);
+
+  const dataResponse = await worker.fetch(new Request("https://irenga.test/api/data", {
+    headers: { Cookie: sessionCookie }
+  }), { DB: db });
+  const workspaceData = await dataResponse.json();
+  assert.equal(workspaceData.clients.length, 1);
+  assert.equal(workspaceData.clients[0].name, "Sample Customer");
+
+  const wrongPassword = await worker.fetch(authRequest("/api/auth/login", {
+    email: "Batman",
+    password: "not-the-demo-password"
+  }), { DB: db });
+  assert.equal(wrongPassword.status, 401);
+});
+
+test("public config enables account creation only when email delivery is configured", async () => {
+  const request = new Request("https://irenga.test/api/config");
+  const disabled = await worker.fetch(request, { DB: new TestD1() });
+  assert.deepEqual(await disabled.json(), { emailAuthEnabled: false });
+
+  const enabled = await worker.fetch(request, {
+    DB: new TestD1(),
+    RESEND_API_KEY: "test-key",
+    EMAIL_FROM: "irenga <hello@example.test>"
+  });
+  assert.deepEqual(await enabled.json(), { emailAuthEnabled: true });
 });

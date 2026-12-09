@@ -3,6 +3,11 @@ const SESSION_LIFETIME = 60 * 60 * 24 * 30;
 const PASSWORD_ITERATIONS = 310_000;
 const AUTH_TOKEN_LIFETIME = 60 * 60 * 24;
 const PASSWORD_RESET_LIFETIME = 60 * 60;
+// Public credentials for the isolated demo workspace only.
+const DEMO_USERNAME = "Batman";
+const DEMO_PASSWORD = "12345";
+const DEMO_EMAIL = "demo@irenga.invalid";
+const DEMO_USER_ID = "irenga-demo-user";
 const encoder = new TextEncoder();
 
 function json(data, status = 200, headers = {}) {
@@ -177,12 +182,13 @@ async function authContext(request, db) {
   if (!token) return null;
   const tokenHash = await digest(token);
   const row = await db.prepare(`
-    SELECT users.id, users.name, users.email, users.business_id, businesses.name AS business_name,
+    SELECT users.id, users.name, users.email, users.email_verified, users.business_id, businesses.name AS business_name,
            sessions.token_hash
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     JOIN businesses ON businesses.id = users.business_id
-    WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.email_verified = 1
+    WHERE sessions.token_hash = ? AND sessions.expires_at > ?
+      AND users.email_verified = 1
   `).bind(tokenHash, Math.floor(Date.now() / 1000)).first();
   return row || null;
 }
@@ -192,7 +198,9 @@ function publicUser(context) {
     id: context.id,
     name: context.name,
     email: context.email,
-    businessName: context.business_name
+    emailVerified: Boolean(context.email_verified),
+    businessName: context.business_name,
+    isDemo: context.id === DEMO_USER_ID
   };
 }
 
@@ -242,7 +250,7 @@ async function signup(request, env, ctx) {
       || !validEmail(body.email) || typeof body.password !== "string" || body.password.length < 12 || body.password.length > 256) {
     return fail("Add your name, business name, a valid email address, and a password of at least 12 characters.");
   }
-  if (!emailIsConfigured(env)) return fail("Email delivery is not configured. Please try again later.", 503);
+  if (!emailIsConfigured(env)) return fail("Email signup is not configured yet. Use the shared demo login.", 503);
   const email = body.email.trim().toLowerCase();
   const retryAfter = await authRateLimit(db, "signup-email", email, 5, 3600);
   if (retryAfter) return rateLimitResponse(retryAfter);
@@ -274,10 +282,25 @@ async function login(request, db) {
   const parsed = await readJson(request);
   if (parsed.error) return fail(parsed.error, 400);
   const body = parsed.value;
-  if (!body || !validEmail(body.email) || typeof body.password !== "string" || body.password.length > 256) {
-    return fail("Enter a valid email address and password.");
+  if (!body || typeof body.email !== "string" || typeof body.password !== "string" || body.password.length > 256) {
+    return fail("Enter a username or email address and password.");
   }
-  const email = body.email.trim().toLowerCase();
+  const identifier = body.email.trim();
+  if (identifier.toLowerCase() === DEMO_USERNAME.toLowerCase()) {
+    if (!constantTimeEqual(body.password, DEMO_PASSWORD)) return fail("Username or password is incorrect.", 401);
+    const user = await db.prepare(`
+      SELECT id, name, email, business_id, email_verified
+      FROM users WHERE email = ?
+    `).bind(DEMO_EMAIL).first();
+    if (!user || user.id !== DEMO_USER_ID) return fail("The demo workspace is not available.", 503);
+    const token = await createSession(db, user.id);
+    const business = await db.prepare("SELECT name FROM businesses WHERE id = ?").bind(user.business_id).first();
+    return json({
+      user: publicUser({ ...user, business_name: business.name })
+    }, 200, { "Set-Cookie": sessionCookie(token) });
+  }
+  if (!validEmail(identifier)) return fail("Username or password is incorrect.", 401);
+  const email = identifier.toLowerCase();
   const retryAfter = await authRateLimit(db, "login-email", email, 8, 900);
   if (retryAfter) return rateLimitResponse(retryAfter);
   const user = await db.prepare("SELECT id, name, email, business_id, password_hash, password_salt, email_verified FROM users WHERE email = ?")
@@ -289,7 +312,7 @@ async function login(request, db) {
   const token = await createSession(db, user.id);
   const business = await db.prepare("SELECT name FROM businesses WHERE id = ?").bind(user.business_id).first();
   return json({
-    user: { id: user.id, name: user.name, email: user.email, businessName: business.name }
+    user: publicUser({ ...user, business_name: business.name })
   }, 200, { "Set-Cookie": sessionCookie(token) });
 }
 
@@ -320,7 +343,7 @@ async function verifyEmail(request, env) {
   await db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").bind(userId).run();
   const token = await createSession(db, userId);
   const user = await db.prepare(`
-    SELECT users.id, users.name, users.email, businesses.name AS business_name
+    SELECT users.id, users.name, users.email, users.email_verified, businesses.name AS business_name
     FROM users JOIN businesses ON businesses.id = users.business_id
     WHERE users.id = ?
   `).bind(userId).first();
@@ -531,6 +554,9 @@ async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
+  if (method === "GET" && path === "/api/config") {
+    return json({ emailAuthEnabled: emailIsConfigured(env) });
+  }
   if (method === "GET" && path === "/api/health") {
     await env.DB.prepare("SELECT 1").first();
     return json({ ok: true });
