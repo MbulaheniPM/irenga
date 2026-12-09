@@ -18,6 +18,12 @@ The demo login is `Batman` / `12345`. It uses a dedicated D1 business with synth
 
 This is intentionally public demo access, not a private account. Never enter real customer, invoice, or business information in the demo. Demo data can be edited by anyone and may be reset or removed.
 
+## Invoices and price list
+
+Add your own services or products from the price list, or type a one-off item directly on an invoice. Invoice actions let you update payment status, print or save a PDF, and permanently delete an invoice. The PDF action opens the browser print dialog; choose **Save as PDF** there. It includes the customer, dates, line items, subtotal, VAT, and total.
+
+Deleting an invoice is permanent and also removes its line items. The linked customer remains in the customer list.
+
 ## Cloudflare deployment
 
 1. Run `npx wrangler login` to authorize Wrangler with your Cloudflare account.

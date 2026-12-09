@@ -202,6 +202,16 @@ class TestD1 {
       }
       return { meta: { changes: 1 } };
     }
+    if (sql.includes("DELETE FROM invoices WHERE business_id = ? AND invoice_number = ?")) {
+      const [businessId, invoiceNumber] = values;
+      const existing = this.invoices.some((invoice) =>
+        invoice.business_id === businessId && invoice.invoice_number === invoiceNumber);
+      this.invoices = this.invoices.filter((invoice) =>
+        invoice.business_id !== businessId || invoice.invoice_number !== invoiceNumber);
+      this.items = this.items.filter((item) =>
+        item.business_id !== businessId || item.invoice_number !== invoiceNumber);
+      return { meta: { changes: existing ? 1 : 0 } };
+    }
     if (sql.includes("DELETE FROM auth_tokens WHERE user_id = ?")) {
       const [userId] = values;
       for (const [hash, token] of this.tokens) {
@@ -364,6 +374,49 @@ test("shared demo login is available without email and reads only its own worksp
     password: "not-the-demo-password"
   }), { DB: db });
   assert.equal(wrongPassword.status, 401);
+});
+
+test("invoice deletion removes its line items and cannot affect another business", async () => {
+  const db = new TestD1();
+  const demoBusinessId = "irenga-demo-business";
+  db.businesses.set(demoBusinessId, { id: demoBusinessId, name: "irenga Demo Workspace" });
+  db.users.set("demo@irenga.invalid", {
+    id: "irenga-demo-user",
+    business_id: demoBusinessId,
+    name: "Batman",
+    email: "demo@irenga.invalid",
+    email_verified: 1
+  });
+  db.invoices.push(
+    { business_id: demoBusinessId, invoice_number: "INV-2026-001" },
+    { business_id: "another-business", invoice_number: "INV-2026-001" }
+  );
+  db.items.push(
+    { business_id: demoBusinessId, invoice_number: "INV-2026-001", name: "Demo item" },
+    { business_id: "another-business", invoice_number: "INV-2026-001", name: "Private item" }
+  );
+
+  const login = await worker.fetch(authRequest("/api/auth/login", {
+    email: "Batman",
+    password: "12345"
+  }), { DB: db });
+  const sessionCookie = login.headers.get("Set-Cookie").split(";")[0];
+  const deleteRequest = () => new Request("https://irenga.test/api/invoices/INV-2026-001", {
+    method: "DELETE",
+    headers: {
+      Origin: "https://irenga.test",
+      Cookie: sessionCookie
+    }
+  });
+
+  const response = await worker.fetch(deleteRequest(), { DB: db });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.deepEqual(db.invoices, [{ business_id: "another-business", invoice_number: "INV-2026-001" }]);
+  assert.deepEqual(db.items, [{ business_id: "another-business", invoice_number: "INV-2026-001", name: "Private item" }]);
+
+  const missing = await worker.fetch(deleteRequest(), { DB: db });
+  assert.equal(missing.status, 404);
+  assert.equal(db.invoices.length, 1);
 });
 
 test("public config enables account creation only when email delivery is configured", async () => {

@@ -538,6 +538,81 @@ td { color: #6e6e73; border-color: #f0f0f3; }
   .panel-heading { padding: 17px 15px 14px; }
 }
 
+.brand-wordmark {
+  color: #242622;
+  font: 800 17px "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -1.1px;
+}
+.auth-wordmark {
+  margin-bottom: 30px;
+  color: #242622;
+  font: 800 34px "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -2px;
+}
+.invoice-actions-cell { width: 138px; white-space: nowrap; }
+.invoice-pdf-button, .invoice-delete-button, .row-menu {
+  min-width: 28px;
+  height: 27px;
+  margin-right: 4px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #62675f;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 600;
+}
+.invoice-pdf-button:hover, .row-menu:hover { border-color: #e5e8df; background: #f7f7f3; }
+.invoice-delete-button { color: #a64c3c; font-size: 17px; }
+.invoice-delete-button:hover { border-color: #f3d4d1; background: #fff3f1; }
+.invoice-item-help { margin: 0 0 3px; color: #8e928b; font-size: 10px; }
+.service-modal form { display: grid; gap: 13px; }
+.service-modal .field input { min-height: 39px; }
+.print-invoice { display: none; }
+
+@media (min-width: 1001px) {
+  .invoices-panel th:last-child, .invoices-panel td:last-child { width: 138px; }
+}
+@media (max-width: 1000px) {
+  .invoices-panel table { min-width: 740px; }
+}
+@media (max-width: 850px) {
+  .brand-wordmark { font-size: 17px; }
+}
+@media (max-width: 650px) {
+  .invoices-panel table { min-width: 740px; }
+}
+
+@media print {
+  @page { size: A4; margin: 16mm; }
+  body.printing-invoice { color: #202124; background: #fff; font: 10pt Arial, sans-serif; }
+  body.printing-invoice > :not(#print-invoice) { display: none !important; }
+  body.printing-invoice #print-invoice { display: block !important; width: 100%; margin: 0; padding: 0; }
+  .print-invoice-sheet { color: #202124; }
+  .print-invoice-header { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 22px; border-bottom: 2px solid #1e6b55; }
+  .print-wordmark { margin-bottom: 22px; color: #1e6b55; font-size: 25pt; font-weight: 800; letter-spacing: -1.5pt; }
+  .print-invoice-header p, .print-invoice-parties p { margin: 5px 0; color: #6e6e73; font-size: 9pt; }
+  .print-invoice-header strong, .print-invoice-parties strong { display: block; margin-top: 5px; font-size: 11pt; }
+  .print-invoice-number { min-width: 170px; text-align: right; }
+  .print-invoice-number > span:first-child, .print-label { color: #6e6e73; font-size: 8pt; font-weight: 700; letter-spacing: .8pt; }
+  .print-invoice-number h1 { margin: 7px 0; color: #202124; font: 700 19pt Arial, sans-serif; letter-spacing: 0; }
+  .print-invoice-number .status { padding: 4px 8px; }
+  .print-invoice-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 25px 0; }
+  .print-due-label { display: block; margin-top: 16px; }
+  .print-invoice-table { min-width: 0 !important; table-layout: fixed; white-space: normal; }
+  .print-invoice-table th { padding: 10px 8px; border-bottom: 1px solid #dfe3dd; color: #6e6e73; font-size: 8pt; }
+  .print-invoice-table td { padding: 11px 8px; border-bottom: 1px solid #eceee8; color: #202124; font-size: 9pt; white-space: normal; overflow-wrap: anywhere; }
+  .print-invoice-table th:first-child, .print-invoice-table td:first-child { padding-left: 8px; }
+  .print-number { text-align: right; }
+  .print-invoice-totals { width: 48%; display: grid; gap: 10px; margin: 20px 0 0 auto; }
+  .print-invoice-totals > div { display: flex; justify-content: space-between; gap: 20px; color: #55575a; }
+  .print-invoice-totals strong { color: #202124; }
+  .print-invoice-totals .print-total-due { margin-top: 4px; padding-top: 12px; border-top: 1px solid #dfe3dd; color: #202124; font-size: 12pt; font-weight: 700; }
+  .print-total-due strong { color: #1e6b55; }
+  .print-invoice-note { margin-top: 28px; color: #55575a; font-size: 9pt; white-space: pre-wrap; }
+  .print-invoice-footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid #eceee8; color: #6e6e73; text-align: center; font-size: 9pt; }
+}
+
 :root {
   --ink: #242622;
   --muted: #6c716a;

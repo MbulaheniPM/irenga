@@ -550,6 +550,13 @@ async function setInvoiceStatus(request, db, businessId, invoiceNumber) {
   return json({ updated: true });
 }
 
+async function deleteInvoice(db, businessId, invoiceNumber) {
+  const result = await db.prepare("DELETE FROM invoices WHERE business_id = ? AND invoice_number = ?")
+    .bind(businessId, invoiceNumber).run();
+  if (!result.meta.changes) return fail("Invoice not found.", 404);
+  return json({ deleted: true });
+}
+
 async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -608,6 +615,10 @@ async function handleApi(request, env, ctx) {
   const invoiceStatusMatch = path.match(/^\/api\/invoices\/([^/]+)\/status$/);
   if (method === "PATCH" && invoiceStatusMatch) {
     return setInvoiceStatus(request, env.DB, context.business_id, decodeURIComponent(invoiceStatusMatch[1]));
+  }
+  const invoiceMatch = path.match(/^\/api\/invoices\/([^/]+)$/);
+  if (method === "DELETE" && invoiceMatch) {
+    return deleteInvoice(env.DB, context.business_id, decodeURIComponent(invoiceMatch[1]));
   }
   return fail("API route not found.", 404);
 }

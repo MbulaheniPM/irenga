@@ -6,13 +6,12 @@
     <meta name="theme-color" content="#f7f7f3">
     <meta name="description" content="irenga makes pricing and invoicing simple for South African small businesses.">
     <title>irenga — Invoicing made simple</title>
-    <link rel="icon" type="image/svg+xml" href="irenga-logo.svg">
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
     <main class="auth-screen" id="auth-screen">
       <section class="auth-card" aria-labelledby="auth-title">
-        <img class="auth-logo" src="irenga-logo.svg" alt="irenga">
+        <div class="auth-wordmark" aria-label="irenga">irenga</div>
         <p class="eyebrow">YOUR BUSINESS, IN GOOD HANDS</p>
         <h1 id="auth-title">Welcome back</h1>
         <p class="auth-subtitle" id="auth-subtitle">Sign in to keep your business moving.</p>
@@ -62,7 +61,7 @@
     <div class="app-shell hidden" id="app-shell">
       <aside class="sidebar" id="sidebar">
         <a class="brand" id="brand-home" href="/" aria-label="irenga home">
-          <img class="brand-logo" src="irenga-logo.svg" alt="irenga">
+          <span class="brand-wordmark">irenga</span>
         </a>
         <div class="workspace-label">WORKSPACE</div>
         <nav class="main-nav" aria-label="Main navigation">
@@ -239,7 +238,9 @@
           </div>
           <div class="line-items-heading"><span>ITEM</span><span>QTY</span><span>PRICE</span><span></span></div>
           <div id="invoice-items"></div>
+          <datalist id="invoice-service-options"></datalist>
           <button type="button" class="add-line-button" id="add-line-button">＋ Add a line item</button>
+          <p class="invoice-item-help">Type a custom item or choose one of your saved price-list items.</p>
           <div class="invoice-summary">
             <label class="vat-toggle"><input type="checkbox" id="include-vat"><span class="toggle-ui"></span><span>Add VAT <small>(15%)</small></span></label>
             <div class="totals"><div><span>Subtotal</span><strong id="invoice-subtotal">R 0.00</strong></div><div id="vat-row" class="hidden"><span>VAT (15%)</span><strong id="invoice-vat">R 0.00</strong></div><div class="total-row"><span>Total due</span><strong id="invoice-total">R 0.00</strong></div></div>
@@ -251,6 +252,23 @@
       </section>
     </div>
     <div class="toast hidden" id="toast" role="status"></div>
+    <div class="modal-backdrop hidden" id="service-modal-backdrop">
+      <section class="modal service-modal" role="dialog" aria-modal="true" aria-labelledby="service-modal-title">
+        <div class="modal-header"><div><p class="eyebrow">YOUR PRICE LIST</p><h2 id="service-modal-title">Add a service or product</h2></div><button class="close-button" id="close-service-modal" type="button" aria-label="Close dialog">×</button></div>
+        <form id="service-form">
+          <label class="field">Item name<input id="service-name" type="text" maxlength="120" required></label>
+          <label class="field">Description<input id="service-description" type="text" maxlength="500" placeholder="Optional details"></label>
+          <div class="form-grid">
+            <label class="field">Category<input id="service-category" type="text" maxlength="60" value="Service" required></label>
+            <label class="field">Price in rand<input id="service-price" type="number" min="0" max="1000000000" step="0.01" value="0" required></label>
+          </div>
+          <label class="field">Unit<input id="service-unit" type="text" maxlength="40" value="per item" required></label>
+          <div class="form-error hidden" id="service-form-error" role="alert"></div>
+          <div class="modal-actions"><button type="button" class="button button-secondary" id="cancel-service-modal">Cancel</button><button type="submit" class="button button-primary">Save item</button></div>
+        </form>
+      </section>
+    </div>
+    <section class="print-invoice hidden" id="print-invoice" aria-label="Invoice print view"></section>
     <div class="modal-backdrop hidden" id="client-modal-backdrop">
       <section class="modal client-modal" role="dialog" aria-modal="true" aria-labelledby="client-modal-title">
         <div class="modal-header"><div><p class="eyebrow">CUSTOMER DETAILS</p><h2 id="client-modal-title">Add a customer</h2></div><button class="close-button" id="close-client-modal" type="button" aria-label="Close dialog">×</button></div>

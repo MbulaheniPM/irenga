@@ -229,8 +229,75 @@ function invoiceRow(invoice, includeDue = false) {
     ${includeDue ? `<td>${escapeHTML(dateLabel(invoice.due))}</td>` : ""}
     <td><strong>${money.format(invoice.total)}</strong></td>
     <td><span class="${statusClass(invoice.status)}">${escapeHTML(invoice.status)}</span></td>
-    <td><button class="row-menu" data-invoice-action="${escapeHTML(invoice.id)}" aria-label="Invoice actions">···</button></td>
+    <td class="invoice-actions-cell"><button class="invoice-pdf-button" data-invoice-pdf="${escapeHTML(invoice.id)}" aria-label="Print or save invoice ${escapeHTML(invoice.id)} as PDF" title="Print or save as PDF">PDF</button><button class="row-menu" data-invoice-action="${escapeHTML(invoice.id)}" aria-label="Toggle payment status for ${escapeHTML(invoice.id)}" title="Toggle payment status">···</button><button class="invoice-delete-button" data-invoice-delete="${escapeHTML(invoice.id)}" aria-label="Delete invoice ${escapeHTML(invoice.id)}" title="Delete invoice">×</button></td>
   </tr>`;
+}
+
+function invoicePrintHtml(invoice) {
+  const client = data.clients.find((item) => item.id === invoice.clientId);
+  const subtotal = invoice.items.reduce((sum, item) => sum + item.qty * item.price, 0);
+  const vatAmount = invoice.vat ? Math.round(Math.round(subtotal * 100) * 0.15) / 100 : 0;
+  const itemRows = invoice.items.map((item) => `<tr>
+    <td>${escapeHTML(item.name)}</td>
+    <td class="print-number">${escapeHTML(String(item.qty))}</td>
+    <td class="print-number">${escapeHTML(money.format(item.price))}</td>
+    <td class="print-number">${escapeHTML(money.format(item.qty * item.price))}</td>
+  </tr>`).join("");
+  const sellerEmail = currentUser.isDemo ? "" : `<p>${escapeHTML(currentUser.email)}</p>`;
+  const clientDetails = client
+    ? [client.company, client.email, client.phone].filter(Boolean).map((value) => `<p>${escapeHTML(value)}</p>`).join("")
+    : "<p>Customer details unavailable</p>";
+  return `<div class="print-invoice-sheet">
+    <header class="print-invoice-header">
+      <div><div class="print-wordmark">irenga</div><p>Invoice from</p><strong>${escapeHTML(currentUser.businessName)}</strong>${sellerEmail}</div>
+      <div class="print-invoice-number"><span>INVOICE</span><h1>${escapeHTML(invoice.id)}</h1><span class="${statusClass(invoice.status)}">${escapeHTML(invoice.status)}</span></div>
+    </header>
+    <section class="print-invoice-parties">
+      <div><span class="print-label">BILL TO</span><strong>${escapeHTML(client ? client.name : "Deleted customer")}</strong>${clientDetails}</div>
+      <div><span class="print-label">ISSUED</span><strong>${escapeHTML(dateLabel(invoice.issued))}</strong><span class="print-label print-due-label">DUE DATE</span><strong>${escapeHTML(dateLabel(invoice.due))}</strong></div>
+    </section>
+    <table class="print-invoice-table">
+      <thead><tr><th>Description</th><th class="print-number">Qty</th><th class="print-number">Unit price</th><th class="print-number">Amount</th></tr></thead>
+      <tbody>${itemRows}</tbody>
+    </table>
+    <section class="print-invoice-totals">
+      <div><span>Subtotal</span><strong>${escapeHTML(money.format(subtotal))}</strong></div>
+      <div><span>VAT (15%)${invoice.vat ? "" : " — not charged"}</span><strong>${escapeHTML(money.format(vatAmount))}</strong></div>
+      <div class="print-total-due"><span>Total due</span><strong>${escapeHTML(money.format(invoice.total))}</strong></div>
+    </section>
+    ${invoice.note ? `<p class="print-invoice-note">${escapeHTML(invoice.note)}</p>` : ""}
+    <footer class="print-invoice-footer">Thank you for your business.</footer>
+  </div>`;
+}
+
+function downloadInvoicePdf(invoiceId) {
+  const invoice = data.invoices.find((item) => item.id === invoiceId);
+  if (!invoice) {
+    showToast("Invoice not found.");
+    return;
+  }
+  byId("print-invoice").innerHTML = invoicePrintHtml(invoice);
+  document.body.classList.add("printing-invoice");
+  showToast("Choose Save as PDF in the print dialog.");
+  window.addEventListener("afterprint", () => {
+    document.body.classList.remove("printing-invoice");
+    byId("print-invoice").innerHTML = "";
+  }, { once: true });
+  window.print();
+}
+
+async function deleteInvoice(invoiceId) {
+  const invoice = data.invoices.find((item) => item.id === invoiceId);
+  if (!invoice) return;
+  if (!window.confirm(`Permanently delete ${invoice.id} and its line items? This cannot be undone.`)) return;
+  try {
+    await apiRequest(`/api/invoices/${encodeURIComponent(invoiceId)}`, { method: "DELETE" });
+    data.invoices = data.invoices.filter((item) => item.id !== invoiceId);
+    renderAll();
+    showToast(`${invoice.id} deleted.`);
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 function renderInvoices() {
@@ -299,15 +366,12 @@ function navigate(page) {
 function addLineItem(service = null) {
   const row = document.createElement("div");
   row.className = "line-item-row";
-  const serviceOptions = data.services.map((item) => `<option value="${escapeHTML(item.id)}" ${service && service.id === item.id ? "selected" : ""}>${escapeHTML(item.name)}</option>`).join("");
-  row.innerHTML = `<select class="item-name" aria-label="Item name"><option value="">Custom item</option>${serviceOptions}</select><input class="qty-input" type="number" min="1" step="1" value="1" aria-label="Quantity"><input class="price-input" type="number" min="0" step="0.01" value="${service ? service.price : ""}" placeholder="0.00" aria-label="Unit price"><button type="button" class="remove-line" aria-label="Remove item">×</button>`;
+  row.innerHTML = `<input class="item-name" type="text" list="invoice-service-options" value="${service ? escapeHTML(service.name) : ""}" placeholder="Item or service" aria-label="Item or service" required><input class="qty-input" type="number" min="1" step="1" value="1" aria-label="Quantity"><input class="price-input" type="number" min="0" step="0.01" value="${service ? service.price : ""}" placeholder="0.00" aria-label="Unit price" required><button type="button" class="remove-line" aria-label="Remove item">×</button>`;
   byId("invoice-items").appendChild(row);
-  const select = row.querySelector(".item-name");
-  if (service) row.dataset.customName = service.name;
-  select.addEventListener("change", () => {
-    const selected = data.services.find((item) => item.id === select.value);
-    row.dataset.customName = selected ? selected.name : "";
-    row.querySelector(".price-input").value = selected ? selected.price : "";
+  const nameInput = row.querySelector(".item-name");
+  nameInput.addEventListener("change", () => {
+    const selected = data.services.find((item) => item.name.toLowerCase() === nameInput.value.trim().toLowerCase());
+    if (selected) row.querySelector(".price-input").value = selected.price;
     calculateInvoice();
   });
   row.querySelectorAll("input").forEach((input) => input.addEventListener("input", calculateInvoice));
@@ -340,6 +404,8 @@ function openInvoiceModal() {
   byId("form-error").classList.add("hidden");
   byId("invoice-form").reset();
   byId("invoice-items").innerHTML = "";
+  byId("invoice-service-options").innerHTML = data.services
+    .map((service) => `<option value="${escapeHTML(service.name)}"></option>`).join("");
   byId("invoice-client").innerHTML = `<option value="">Choose a customer</option>${data.clients.map((client) => `<option value="${escapeHTML(client.id)}">${escapeHTML(client.name)}</option>`).join("")}`;
   byId("invoice-date").value = isoDate(new Date());
   byId("invoice-due").value = daysFromToday(14);
@@ -356,7 +422,7 @@ function closeInvoiceModal() {
 async function makeInvoice(status) {
   const clientId = byId("invoice-client").value;
   const items = [...byId("invoice-items").querySelectorAll(".line-item-row")].map((row) => ({
-    name: row.dataset.customName || row.querySelector(".item-name option:checked").textContent || "Custom item",
+    name: row.querySelector(".item-name").value.trim(),
     qty: Number(row.querySelector(".qty-input").value),
     price: Number(row.querySelector(".price-input").value)
   }));
@@ -417,23 +483,42 @@ async function saveClient(event) {
   }
 }
 
-async function addService() {
-  const name = window.prompt("Service or product name:");
-  if (name === null) return;
-  if (!name.trim()) return showToast("Enter an item name to continue.");
-  const rawPrice = window.prompt("Price in Rands (numbers only):", "0");
-  if (rawPrice === null) return;
-  const price = Number(rawPrice);
-  if (!Number.isFinite(price) || price < 0) return showToast("Enter a valid price in Rands.");
+function openServiceModal() {
+  byId("service-form").reset();
+  byId("service-category").value = "Service";
+  byId("service-price").value = "0";
+  byId("service-unit").value = "per item";
+  byId("service-form-error").classList.add("hidden");
+  byId("service-modal-backdrop").classList.remove("hidden");
+  byId("service-name").focus();
+}
+
+function closeServiceModal() {
+  byId("service-modal-backdrop").classList.add("hidden");
+}
+
+async function saveService(event) {
+  event.preventDefault();
+  const service = {
+    name: byId("service-name").value.trim(),
+    description: byId("service-description").value.trim(),
+    category: byId("service-category").value.trim(),
+    price: Number(byId("service-price").value),
+    unit: byId("service-unit").value.trim()
+  };
+  if (!service.name || !service.category || !service.unit || !Number.isFinite(service.price) || service.price < 0) {
+    byId("service-form-error").textContent = "Enter an item name, category, unit and a valid price.";
+    byId("service-form-error").classList.remove("hidden");
+    return;
+  }
   try {
-    await apiRequest("/api/services", {
-      method: "POST",
-      body: { name: name.trim(), price, description: "", category: "Service", unit: "per item" }
-    });
+    await apiRequest("/api/services", { method: "POST", body: service });
     await refreshData();
-    showToast(`${name.trim()} added to your price list.`);
+    closeServiceModal();
+    showToast(`${service.name} added to your price list.`);
   } catch (error) {
-    showToast(error.message);
+    byId("service-form-error").textContent = error.message;
+    byId("service-form-error").classList.remove("hidden");
   }
 }
 
@@ -780,10 +865,16 @@ byId("cancel-client-modal").addEventListener("click", closeClientModal);
 byId("client-modal-backdrop").addEventListener("click", (event) => {
   if (event.target === byId("client-modal-backdrop")) closeClientModal();
 });
+byId("close-service-modal").addEventListener("click", closeServiceModal);
+byId("cancel-service-modal").addEventListener("click", closeServiceModal);
+byId("service-modal-backdrop").addEventListener("click", (event) => {
+  if (event.target === byId("service-modal-backdrop")) closeServiceModal();
+});
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeInvoiceModal();
     closeClientModal();
+    closeServiceModal();
   }
 });
 byId("add-line-button").addEventListener("click", () => addLineItem());
@@ -807,14 +898,15 @@ byId("save-draft-button").addEventListener("click", async () => {
   }
 });
 byId("client-form").addEventListener("submit", saveClient);
+byId("service-form").addEventListener("submit", saveService);
 byId("add-client-button").addEventListener("click", openClientModal);
 document.querySelector("[data-add-client]").addEventListener("click", openClientModal);
 byId("import-clients-button").addEventListener("click", () => byId("client-import-file").click());
 byId("client-import-file").addEventListener("change", (event) => importClientsFile(event.target.files[0]));
 byId("export-clients-button").addEventListener("click", exportClientsCsv);
 byId("dashboard-export-button").addEventListener("click", exportClientsCsv);
-byId("add-service-button").addEventListener("click", addService);
-document.querySelector("[data-add-service]").addEventListener("click", addService);
+byId("add-service-button").addEventListener("click", openServiceModal);
+document.querySelector("[data-add-service]").addEventListener("click", openServiceModal);
 byId("mobile-menu").addEventListener("click", () => byId("sidebar").classList.toggle("open"));
 byId("brand-home").addEventListener("click", (event) => {
   event.preventDefault();
@@ -824,6 +916,16 @@ document.addEventListener("click", async (event) => {
   const clientButton = event.target.closest("[data-client-action]");
   if (clientButton) {
     await removeClient(clientButton.dataset.clientAction);
+    return;
+  }
+  const pdfButton = event.target.closest("[data-invoice-pdf]");
+  if (pdfButton) {
+    downloadInvoicePdf(pdfButton.dataset.invoicePdf);
+    return;
+  }
+  const deleteButton = event.target.closest("[data-invoice-delete]");
+  if (deleteButton) {
+    await deleteInvoice(deleteButton.dataset.invoiceDelete);
     return;
   }
   const invoiceButton = event.target.closest("[data-invoice-action]");
