@@ -147,7 +147,7 @@ function renderStats() {
   const paidPercent = Math.round(paidEnd);
   const distribution = byId("payment-distribution");
   distribution.style.background = activeTotal
-    ? `conic-gradient(#2c7358 0 ${paidEnd}%, #e5ae60 ${paidEnd}% ${pendingEnd}%, #e8745d ${pendingEnd}% 100%)`
+    ? `conic-gradient(#655bdf 0 ${paidEnd}%, #e0aa58 ${paidEnd}% ${pendingEnd}%, #e052b7 ${pendingEnd}% 100%)`
     : "conic-gradient(#e9ece5 0 100%)";
   distribution.setAttribute("aria-label", `${paidPercent}% of invoiced value collected`);
   byId("payment-paid-percent").textContent = `${paidPercent}%`;

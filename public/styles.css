@@ -516,6 +516,106 @@ td { color: #6e6e73; border-color: #f0f0f3; }
 .field { color: #3a3a3c; }
 .field input, .field select, .field textarea, .line-item-row input, .line-item-row select { border-color: #e5e5ea; border-radius: 9px; }
 .field input:focus, .field select:focus, .field textarea:focus, .line-item-row input:focus, .line-item-row select:focus { border-color: #1e6b55; box-shadow: 0 0 0 3px #1e6b551c; }
+
+/* VhathuTech chart and print accents */
+.legend-paid,
+.chart-bar-paid,
+.chart-line-paid,
+.chart-line-paid-point {
+  background: #e052b7;
+  fill: #e052b7;
+  stroke: #e052b7;
+}
+.legend-issued,
+.chart-bar-issued,
+.chart-line-issued,
+.chart-line-issued-point {
+  background: #655bdf;
+  fill: #655bdf;
+  stroke: #655bdf;
+}
+.chart-area-issued {
+  fill: #655bdf;
+  fill-opacity: 0.10;
+}
+.print-invoice-header {
+  border-bottom: 2px solid #655bdf;
+}
+
+/* VhathuTech palette */
+:root {
+  --ink: #2b2b46;
+  --muted: #70718b;
+  --line: #e2e1ee;
+  --canvas: #f8f8fc;
+  --green: #655bdf;
+  --green-dark: #523fc0;
+  --green-soft: #efedfd;
+  --pink: #e052b7;
+  --gold: #e0aa58;
+  --blue: #5e8bf4;
+  --lavender: #ae5bd7;
+}
+
+body { background: var(--canvas); color: var(--ink); }
+.sidebar { border-color: var(--line); }
+.brand-wordmark,
+.auth-wordmark {
+  background: linear-gradient(135deg, #655bdf 5%, #ae5bd7 58%, #e052b7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.workspace-label { color: #9a9aac; }
+.nav-link { color: #70718b; }
+.nav-link:hover { color: var(--ink); background: #f2f1fc; }
+.nav-link.active { color: #5a50cf; background: #efedfd; }
+.nav-link.active::before { background: linear-gradient(180deg, #5e8bf4, #e052b7); }
+.nav-count { color: #655bdf; background: #efedfd; }
+.help-card { border-color: var(--line); background: #fafaff; }
+.help-icon { color: #655bdf; background: #efedfd; }
+.help-card a, .text-button, .tip-link, .add-line-button { color: #655bdf; }
+.avatar, .top-avatar { background: linear-gradient(135deg, #5e8bf4, #e052b7); }
+.notification-button i { background: #e052b7; }
+.eyebrow { color: #8d8da3; }
+.button-primary {
+  background: linear-gradient(135deg, #655bdf, #ae5bd7);
+  box-shadow: 0 3px 10px #655bdf33;
+}
+.button-primary:hover { background: linear-gradient(135deg, #523fc0, #9747bd); }
+.button-secondary:hover { border-color: #bdb9e8; background: #f8f7ff; }
+.stat-icon.mint, .mint { color: #655bdf; background: #efedfd; }
+.peach { color: #b55e35; background: #fff1e7; }
+.lavender { color: #984fba; background: #f5edfa; }
+.stat-note { color: #b94c85; }
+.text-button:hover, .tip-link:hover, .help-card a:hover { color: #523fc0; }
+.client-avatar { color: #655bdf; background: #efedfd; }
+.client-avatar.peach-avatar { color: #b55e35; background: #fff1e7; }
+.client-avatar.plum-avatar { color: #984fba; background: #f5edfa; }
+.client-avatar.pink-avatar { color: #c34e98; background: #fdeefa; }
+.status-paid { color: #655bdf; background: #efedfd; }
+.status-pending { color: #a2712f; background: #fff3dc; }
+.status-overdue { color: #c34e98; background: #fdeefa; }
+.paid-dot { background: #655bdf; }
+.pending-dot { background: #e0aa58; }
+.overdue-dot { background: #e052b7; }
+.tip-card { border: 1px solid var(--line); border-left: 3px solid #e052b7; }
+.tip-mark { color: #fff; background: #e052b7; }
+.empty-icon { color: #655bdf; background: #efedfd; }
+.price-card .price-category { color: #655bdf; }
+.search-box:focus-within, .list-controls select:focus { border-color: #655bdf; }
+.field input:focus, .field select:focus, .field textarea:focus,
+.line-item-row input:focus, .line-item-row select:focus {
+  border-color: #655bdf;
+  box-shadow: 0 0 0 3px #655bdf1c;
+}
+.vat-toggle input:checked + .toggle-ui { background: #655bdf; }
+.totals .total-row strong { color: #655bdf; }
+.form-error { color: #a93028; background: #fff3f1; border-color: #f3d4d1; }
+.toast { color: #523fc0; background: #f4f2ff; border-color: #dcd8f8; }
+:focus-visible { outline: 3px solid #655bdf77; outline-offset: 2px; }
+.print-invoice-header { border-bottom-color: #655bdf; }
+.print-wordmark, .print-total-due strong { color: #655bdf; }
 .line-items-heading { color: #8e8e93; }
 .remove-line { color: #8e8e93; }
 .remove-line:hover { color: #c04a3a; }
