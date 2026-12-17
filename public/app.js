@@ -176,41 +176,40 @@ function renderChart(target) {
     }
   });
   const maxAmount = Math.max(0, ...months.map((month) => Math.max(month.issued, month.paid)));
-  const axisMax = Math.max(1000, Math.ceil(maxAmount / 1000) * 1000);
+  const step = maxAmount > 20000 ? 5000 : maxAmount > 8000 ? 2500 : maxAmount > 3000 ? 1000 : 500;
+  const axisMax = Math.max(step * 4, Math.ceil(maxAmount / step) * step);
   const left = 64;
   const top = 16;
   const plotWidth = 666;
-  const plotHeight = 166;
+  const plotHeight = 150;
   const baseline = top + plotHeight;
-  const gridLines = Array.from({ length: 5 }, (_, index) => {
-    const y = top + (plotHeight * index) / 4;
-    const label = compactMoney.format(axisMax * (1 - index / 4));
+  const tickCount = 5;
+  const gridLines = Array.from({ length: tickCount }, (_, index) => {
+    const y = top + (plotHeight * index) / (tickCount - 1);
+    const value = axisMax * (1 - index / (tickCount - 1));
+    const label = value === 0 ? "R 0" : `R ${Math.round(value / 1000)}K`;
     return `<line class="chart-grid-line" x1="${left}" y1="${y}" x2="${left + plotWidth}" y2="${y}"></line><text class="chart-axis-label" x="${left - 10}" y="${y + 4}" text-anchor="end">${escapeHTML(label)}</text>`;
   }).join("");
-  const pointFor = (month, index, key) => ({
-    x: left + (plotWidth * (index + 0.5)) / months.length,
-    y: baseline - (month[key] / axisMax) * plotHeight
-  });
-  const series = (key, className) => {
-    const points = months.map((month, index) => pointFor(month, index, key));
-    const path = points.map((point, index) => `${index ? "L" : "M"}${point.x},${point.y}`).join(" ");
-    const markers = points.map((point, index) => {
-      const month = months[index];
-      return `<circle class="${className}-point" cx="${point.x}" cy="${point.y}" r="3.5"><title>${escapeHTML(month.label)} ${key}: ${escapeHTML(money.format(month[key]))}</title></circle>`;
-    }).join("");
-    return `<path class="${className}" d="${path}"></path>${markers}`;
-  };
-  const monthLabels = months.map((month, index) => {
-    const x = left + (plotWidth * (index + 0.5)) / months.length;
-    return `<text class="chart-month-label" x="${x}" y="${baseline + 25}">${escapeHTML(month.label)}</text>`;
+  const groupWidth = plotWidth / months.length;
+  const barWidth = 26;
+  const bars = months.map((month, index) => {
+    const center = left + groupWidth * (index + 0.5);
+    const issuedHeight = (month.issued / axisMax) * plotHeight;
+    const paidHeight = (month.paid / axisMax) * plotHeight;
+    const issuedY = baseline - issuedHeight;
+    const paidY = baseline - paidHeight;
+    return `
+      <rect class="chart-bar-issued" x="${center - barWidth - 3}" y="${issuedY}" width="${barWidth}" height="${issuedHeight}" rx="5">
+        <title>${escapeHTML(month.label)} issued: ${escapeHTML(money.format(month.issued))}</title>
+      </rect>
+      <rect class="chart-bar-paid" x="${center + 3}" y="${paidY}" width="${barWidth}" height="${paidHeight}" rx="5">
+        <title>${escapeHTML(month.label)} paid: ${escapeHTML(money.format(month.paid))}</title>
+      </rect>
+      <text class="chart-month-label" x="${center}" y="${baseline + 24}" text-anchor="middle">${escapeHTML(month.label)}</text>
+    `;
   }).join("");
-  const firstPoint = pointFor(months[0], 0, "issued");
-  const lastPoint = pointFor(months[months.length - 1], months.length - 1, "issued");
-  const issuedArea = `M${firstPoint.x},${baseline} ${months.map((month, index) => {
-    const point = pointFor(month, index, "issued");
-    return `L${point.x},${point.y}`;
-  }).join(" ")} L${lastPoint.x},${baseline} Z`;
-  chart.innerHTML = `${gridLines}<path class="chart-area-issued" d="${issuedArea}"></path>${series("issued", "chart-line-issued")}${series("paid", "chart-line-paid")}<line class="chart-grid-line" x1="${left}" y1="${baseline}" x2="${left + plotWidth}" y2="${baseline}"></line>${monthLabels}`;
+  chart.setAttribute("aria-label", "Monthly invoice totals for the last six months. Blue bars show issued totals and pink bars show paid totals.");
+  chart.innerHTML = `${gridLines}<line class="chart-grid-line" x1="${left}" y1="${baseline}" x2="${left + plotWidth}" y2="${baseline}"></line>${bars}`;
 }
 
 function renderCharts() {

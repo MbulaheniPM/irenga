@@ -1048,6 +1048,54 @@ body { background: var(--canvas); color: var(--ink); }
 .chart-area-issued { fill: #655bdf; fill-opacity: .10; }
 .print-invoice-header { border-bottom: 2px solid #655bdf; }
 
+.trend-chart-wrap {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  padding: 2px 18px 0;
+}
+.trend-chart-wrap svg {
+  display: block;
+  width: 100%;
+  min-width: 460px;
+  height: 220px;
+}
+.chart-grid-line {
+  stroke: #e8e8f0;
+  stroke-width: 1;
+}
+.chart-axis-label,
+.chart-month-label {
+  fill: #85869b;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+.chart-month-label {
+  fill: #70718b;
+  text-anchor: middle;
+}
+.chart-bar-issued,
+.chart-bar-paid {
+  opacity: 0.96;
+  transition: opacity 120ms ease;
+  vector-effect: non-scaling-stroke;
+}
+.chart-bar-issued {
+  fill: #655bdf;
+  stroke: #655bdf;
+  stroke-width: 1;
+}
+.chart-bar-paid {
+  fill: #e052b7;
+  stroke: #e052b7;
+  stroke-width: 1;
+}
+.chart-bar-issued:hover,
+.chart-bar-paid:hover {
+  opacity: 0.72;
+}
+
 .auth-vhathutech-logo {
   display: block;
   width: 132px;
