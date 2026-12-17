@@ -4,8 +4,8 @@ const PASSWORD_ITERATIONS = 310_000;
 const AUTH_TOKEN_LIFETIME = 60 * 60 * 24;
 const PASSWORD_RESET_LIFETIME = 60 * 60;
 // Public credentials for the isolated demo workspace only.
-const DEMO_USERNAME = "Batman";
-const DEMO_PASSWORD = "12345";
+const DEMO_USERNAME = "irenga.demo";
+const DEMO_PASSWORD = "DemoAccess2026";
 const DEMO_EMAIL = "demo@irenga.invalid";
 const DEMO_USER_ID = "irenga-demo-user";
 const encoder = new TextEncoder();

@@ -5,7 +5,7 @@ INSERT OR IGNORE INTO users (id, business_id, name, email, password_hash, passwo
 VALUES (
   'irenga-demo-user',
   'irenga-demo-business',
-  'Batman',
+  'irenga Demo',
   'demo@irenga.invalid',
   '',
   '',

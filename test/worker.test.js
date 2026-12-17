@@ -337,7 +337,7 @@ test("shared demo login is available without email and reads only its own worksp
   db.users.set("demo@irenga.invalid", {
     id: "irenga-demo-user",
     business_id: demoBusinessId,
-    name: "Batman",
+    name: "irenga Demo",
     email: "demo@irenga.invalid",
     email_verified: 1
   });
@@ -347,8 +347,8 @@ test("shared demo login is available without email and reads only its own worksp
   );
 
   const login = await worker.fetch(authRequest("/api/auth/login", {
-    email: "Batman",
-    password: "12345"
+    email: "irenga.demo",
+    password: "DemoAccess2026"
   }), { DB: db });
   assert.equal(login.status, 200, await login.clone().text());
   const result = await login.json();
@@ -370,7 +370,7 @@ test("shared demo login is available without email and reads only its own worksp
   assert.equal(workspaceData.clients[0].name, "Sample Customer");
 
   const wrongPassword = await worker.fetch(authRequest("/api/auth/login", {
-    email: "Batman",
+    email: "irenga.demo",
     password: "not-the-demo-password"
   }), { DB: db });
   assert.equal(wrongPassword.status, 401);
@@ -383,7 +383,7 @@ test("invoice deletion removes its line items and cannot affect another business
   db.users.set("demo@irenga.invalid", {
     id: "irenga-demo-user",
     business_id: demoBusinessId,
-    name: "Batman",
+    name: "irenga Demo",
     email: "demo@irenga.invalid",
     email_verified: 1
   });
@@ -397,8 +397,8 @@ test("invoice deletion removes its line items and cannot affect another business
   );
 
   const login = await worker.fetch(authRequest("/api/auth/login", {
-    email: "Batman",
-    password: "12345"
+    email: "irenga.demo",
+    password: "DemoAccess2026"
   }), { DB: db });
   const sessionCookie = login.headers.get("Set-Cookie").split(";")[0];
   const deleteRequest = () => new Request("https://irenga.test/api/invoices/INV-2026-001", {

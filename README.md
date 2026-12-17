@@ -14,7 +14,7 @@ Local D1 data is stored under `.wrangler/` and is not committed.
 
 ## Shared demo access
 
-The demo login is `Batman` / `12345`. It uses a dedicated D1 business with synthetic sample customers, services, and invoices. Anyone can sign in, and changes made to demo records are visible to other visitors.
+The demo login is `irenga.demo` / `DemoAccess2026`. It uses a dedicated D1 business with synthetic sample customers, services, and invoices. Anyone can sign in, and changes made to demo records are visible to other visitors.
 
 This is intentionally public demo access, not a private account. Never enter real customer, invoice, or business information in the demo. Demo data can be edited by anyone and may be reset or removed.
 
