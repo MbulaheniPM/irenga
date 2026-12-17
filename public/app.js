@@ -20,6 +20,8 @@ let currentUser = null;
 let toastTimer;
 let pendingResetToken = "";
 let emailAuthEnabled = false;
+let editingClientId = null;
+let editingInvoiceId = null;
 
 async function apiRequest(path, options = {}) {
   const headers = new Headers(options.headers || {});
@@ -228,7 +230,7 @@ function invoiceRow(invoice, includeDue = false) {
     ${includeDue ? `<td>${escapeHTML(dateLabel(invoice.due))}</td>` : ""}
     <td><strong>${money.format(invoice.total)}</strong></td>
     <td><span class="${statusClass(invoice.status)}">${escapeHTML(invoice.status)}</span></td>
-    <td class="invoice-actions-cell"><button class="invoice-pdf-button" data-invoice-pdf="${escapeHTML(invoice.id)}" aria-label="Print or save invoice ${escapeHTML(invoice.id)} as PDF" title="Print or save as PDF">PDF</button><button class="row-menu" data-invoice-action="${escapeHTML(invoice.id)}" aria-label="Toggle payment status for ${escapeHTML(invoice.id)}" title="Toggle payment status">···</button><button class="invoice-delete-button" data-invoice-delete="${escapeHTML(invoice.id)}" aria-label="Delete invoice ${escapeHTML(invoice.id)}" title="Delete invoice">×</button></td>
+    <td class="invoice-actions-cell"><button class="invoice-edit-button" data-invoice-edit="${escapeHTML(invoice.id)}" aria-label="Edit invoice ${escapeHTML(invoice.id)}" title="Edit invoice">Edit</button><button class="invoice-pdf-button" data-invoice-pdf="${escapeHTML(invoice.id)}" aria-label="Print or save invoice ${escapeHTML(invoice.id)} as PDF" title="Print or save as PDF">PDF</button><button class="row-menu" data-invoice-action="${escapeHTML(invoice.id)}" aria-label="Toggle payment status for ${escapeHTML(invoice.id)}" title="Toggle payment status">···</button><button class="invoice-delete-button" data-invoice-delete="${escapeHTML(invoice.id)}" aria-label="Delete invoice ${escapeHTML(invoice.id)}" title="Delete invoice">×</button></td>
   </tr>`;
 }
 
@@ -320,7 +322,7 @@ function renderClients() {
   byId("client-list").innerHTML = filtered.map((client, index) => {
     const palette = ["", "peach-avatar", "plum-avatar", "pink-avatar"];
     return `<article class="client-card">
-      <button class="client-card-delete" type="button" data-client-action="${escapeHTML(client.id)}" aria-label="Remove ${escapeHTML(client.name)}">Remove</button>
+      <div class="client-card-actions"><button type="button" data-client-edit="${escapeHTML(client.id)}" aria-label="Edit ${escapeHTML(client.name)}">Edit</button><button class="client-card-delete" type="button" data-client-action="${escapeHTML(client.id)}" aria-label="Remove ${escapeHTML(client.name)}">Remove</button></div>
       <div class="client-card-top"><span class="client-avatar ${palette[index % palette.length]}">${escapeHTML(initials(client.name))}</span><div><h3>${escapeHTML(client.name)}</h3><small>${escapeHTML(client.company || "Customer")}</small></div></div>
       <div class="client-card-details"><span>${escapeHTML(client.email || "No email address")}</span><span>${escapeHTML(client.phone || "No phone number")}</span></div>
     </article>`;
@@ -365,7 +367,7 @@ function navigate(page) {
 function addLineItem(service = null) {
   const row = document.createElement("div");
   row.className = "line-item-row";
-  row.innerHTML = `<input class="item-name" type="text" list="invoice-service-options" value="${service ? escapeHTML(service.name) : ""}" placeholder="Item or service" aria-label="Item or service" required><input class="qty-input" type="number" min="1" step="1" value="1" aria-label="Quantity"><input class="price-input" type="number" min="0" step="0.01" value="${service ? service.price : ""}" placeholder="0.00" aria-label="Unit price" required><button type="button" class="remove-line" aria-label="Remove item">×</button>`;
+  row.innerHTML = `<input class="item-name" type="text" list="invoice-service-options" value="${service ? escapeHTML(service.name) : ""}" placeholder="Item or service" aria-label="Item or service" required><input class="qty-input" type="number" min="1" step="1" value="${service && service.qty ? service.qty : 1}" aria-label="Quantity"><input class="price-input" type="number" min="0" step="0.01" value="${service ? service.price : ""}" placeholder="0.00" aria-label="Unit price" required><button type="button" class="remove-line" aria-label="Remove item">×</button>`;
   byId("invoice-items").appendChild(row);
   const nameInput = row.querySelector(".item-name");
   nameInput.addEventListener("change", () => {
@@ -394,21 +396,31 @@ function calculateInvoice() {
   byId("vat-row").classList.toggle("hidden", vat === 0);
 }
 
-function openInvoiceModal() {
-  if (!data.clients.length) {
-    showToast("Add a customer before creating an invoice.");
-    navigate("clients");
+function openInvoiceModal(invoiceId = null) {
+  const invoice = invoiceId ? data.invoices.find((item) => item.id === invoiceId) : null;
+  if (invoiceId && !invoice) {
+    showToast("Invoice not found.");
     return;
   }
+  editingInvoiceId = invoice ? invoice.id : null;
   byId("form-error").classList.add("hidden");
   byId("invoice-form").reset();
   byId("invoice-items").innerHTML = "";
+  byId("invoice-quick-client").classList.add("hidden");
+  byId("toggle-invoice-client-create").classList.remove("hidden");
   byId("invoice-service-options").innerHTML = data.services
     .map((service) => `<option value="${escapeHTML(service.name)}"></option>`).join("");
   byId("invoice-client").innerHTML = `<option value="">Choose a customer</option>${data.clients.map((client) => `<option value="${escapeHTML(client.id)}">${escapeHTML(client.name)}</option>`).join("")}`;
-  byId("invoice-date").value = isoDate(new Date());
-  byId("invoice-due").value = daysFromToday(14);
-  addLineItem();
+  byId("modal-title").textContent = invoice ? `Edit ${invoice.id}` : "Create an invoice";
+  byId("save-invoice-button").innerHTML = invoice ? "Save changes" : "Create invoice <span>→</span>";
+  byId("save-draft-button").classList.toggle("hidden", Boolean(invoice));
+  byId("invoice-date").value = invoice ? invoice.issued : isoDate(new Date());
+  byId("invoice-due").value = invoice ? invoice.due : daysFromToday(14);
+  byId("invoice-client").value = invoice ? invoice.clientId : "";
+  byId("include-vat").checked = invoice ? invoice.vat : false;
+  byId("invoice-note").value = invoice ? invoice.note || "" : "";
+  if (invoice) invoice.items.forEach((item) => addLineItem(item));
+  else addLineItem();
   calculateInvoice();
   byId("modal-backdrop").classList.remove("hidden");
   byId("invoice-client").focus();
@@ -416,9 +428,12 @@ function openInvoiceModal() {
 
 function closeInvoiceModal() {
   byId("modal-backdrop").classList.add("hidden");
+  editingInvoiceId = null;
+  byId("save-draft-button").classList.remove("hidden");
 }
 
 async function makeInvoice(status) {
+  const invoiceBeingEdited = editingInvoiceId;
   const clientId = byId("invoice-client").value;
   const items = [...byId("invoice-items").querySelectorAll(".line-item-row")].map((row) => ({
     name: row.querySelector(".item-name").value.trim(),
@@ -431,8 +446,10 @@ async function makeInvoice(status) {
   if (!items.length || items.some((item) => !item.name.trim() || !Number.isInteger(item.qty) || item.qty < 1 || !Number.isFinite(item.price) || item.price < 0)) return "Add a valid description, quantity and price for each line item.";
   if (items.every((item) => item.price === 0)) return "Add a price to at least one line item.";
   try {
-    const result = await apiRequest("/api/invoices", {
-      method: "POST",
+    const result = await apiRequest(invoiceBeingEdited
+      ? `/api/invoices/${encodeURIComponent(invoiceBeingEdited)}`
+      : "/api/invoices", {
+      method: invoiceBeingEdited ? "PATCH" : "POST",
       body: {
         clientId,
         issued: byId("invoice-date").value,
@@ -445,15 +462,31 @@ async function makeInvoice(status) {
     });
     await refreshData();
     closeInvoiceModal();
-    showToast(status === "Draft" ? "Draft saved." : `${result.id} created successfully.`);
+    showToast(invoiceBeingEdited
+      ? `${result.id} updated successfully.`
+      : status === "Draft" ? "Draft saved." : `${result.id} created successfully.`);
     return null;
   } catch (error) {
     return error.message;
   }
 }
 
-function openClientModal() {
+function openClientModal(clientId = null) {
+  const client = clientId ? data.clients.find((item) => item.id === clientId) : null;
+  if (clientId && !client) {
+    showToast("Customer not found.");
+    return;
+  }
+  editingClientId = client ? client.id : null;
   byId("client-form").reset();
+  byId("client-modal-title").textContent = client ? "Edit customer" : "Add a customer";
+  byId("save-client-button").textContent = client ? "Save changes" : "Save customer";
+  if (client) {
+    byId("client-name").value = client.name;
+    byId("client-email").value = client.email || "";
+    byId("client-phone").value = client.phone || "";
+    byId("client-company").value = client.company || "";
+  }
   byId("client-form-error").classList.add("hidden");
   byId("client-modal-backdrop").classList.remove("hidden");
   byId("client-name").focus();
@@ -461,10 +494,48 @@ function openClientModal() {
 
 function closeClientModal() {
   byId("client-modal-backdrop").classList.add("hidden");
+  editingClientId = null;
+}
+
+async function saveInvoiceClientQuick() {
+  const client = {
+    name: byId("invoice-new-client-name").value.trim(),
+    email: byId("invoice-new-client-email").value.trim(),
+    phone: byId("invoice-new-client-phone").value.trim(),
+    company: byId("invoice-new-client-company").value.trim()
+  };
+  const error = byId("invoice-new-client-error");
+  error.classList.add("hidden");
+  if (!client.name) {
+    error.textContent = "Enter the customer name.";
+    error.classList.remove("hidden");
+    byId("invoice-new-client-name").focus();
+    return;
+  }
+  try {
+    const result = await apiRequest("/api/clients", { method: "POST", body: client });
+    await refreshData();
+    const option = document.createElement("option");
+    option.value = result.id;
+    option.textContent = client.name;
+    byId("invoice-client").append(option);
+    byId("invoice-client").value = result.id;
+    byId("invoice-quick-client").classList.add("hidden");
+    byId("toggle-invoice-client-create").classList.remove("hidden");
+    byId("invoice-new-client-name").value = "";
+    byId("invoice-new-client-email").value = "";
+    byId("invoice-new-client-phone").value = "";
+    byId("invoice-new-client-company").value = "";
+    showToast(`${client.name} added and selected.`);
+  } catch (requestError) {
+    error.textContent = requestError.message;
+    error.classList.remove("hidden");
+  }
 }
 
 async function saveClient(event) {
   event.preventDefault();
+  const clientBeingEdited = editingClientId;
   const client = {
     name: byId("client-name").value.trim(),
     email: byId("client-email").value.trim(),
@@ -472,10 +543,13 @@ async function saveClient(event) {
     company: byId("client-company").value.trim()
   };
   try {
-    await apiRequest("/api/clients", { method: "POST", body: client });
+    await apiRequest(clientBeingEdited ? `/api/clients/${encodeURIComponent(clientBeingEdited)}` : "/api/clients", {
+      method: clientBeingEdited ? "PATCH" : "POST",
+      body: client
+    });
     await refreshData();
     closeClientModal();
-    showToast(`${client.name} added to your customers.`);
+    showToast(clientBeingEdited ? `${client.name} updated.` : `${client.name} added to your customers.`);
   } catch (error) {
     byId("client-form-error").textContent = error.message;
     byId("client-form-error").classList.remove("hidden");
@@ -854,7 +928,7 @@ byId("verify-account-email").addEventListener("click", async () => {
 });
 document.querySelectorAll(".nav-link").forEach((link) => link.addEventListener("click", () => navigate(link.dataset.page)));
 document.querySelectorAll("[data-navigate]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.navigate)));
-document.querySelectorAll("#new-invoice-button, [data-create-invoice]").forEach((button) => button.addEventListener("click", openInvoiceModal));
+document.querySelectorAll("#new-invoice-button, [data-create-invoice]").forEach((button) => button.addEventListener("click", () => openInvoiceModal()));
 byId("close-modal").addEventListener("click", closeInvoiceModal);
 byId("modal-backdrop").addEventListener("click", (event) => {
   if (event.target === byId("modal-backdrop")) closeInvoiceModal();
@@ -877,6 +951,17 @@ document.addEventListener("keydown", (event) => {
   }
 });
 byId("add-line-button").addEventListener("click", () => addLineItem());
+byId("toggle-invoice-client-create").addEventListener("click", () => {
+  byId("invoice-new-client-error").classList.add("hidden");
+  byId("invoice-quick-client").classList.remove("hidden");
+  byId("toggle-invoice-client-create").classList.add("hidden");
+  byId("invoice-new-client-name").focus();
+});
+byId("cancel-invoice-client-create").addEventListener("click", () => {
+  byId("invoice-quick-client").classList.add("hidden");
+  byId("toggle-invoice-client-create").classList.remove("hidden");
+});
+byId("save-invoice-client-create").addEventListener("click", saveInvoiceClientQuick);
 byId("include-vat").addEventListener("change", calculateInvoice);
 byId("invoice-search").addEventListener("input", renderInvoices);
 byId("invoice-filter").addEventListener("change", renderInvoices);
@@ -898,8 +983,8 @@ byId("save-draft-button").addEventListener("click", async () => {
 });
 byId("client-form").addEventListener("submit", saveClient);
 byId("service-form").addEventListener("submit", saveService);
-byId("add-client-button").addEventListener("click", openClientModal);
-document.querySelector("[data-add-client]").addEventListener("click", openClientModal);
+byId("add-client-button").addEventListener("click", () => openClientModal());
+document.querySelector("[data-add-client]").addEventListener("click", () => openClientModal());
 byId("import-clients-button").addEventListener("click", () => byId("client-import-file").click());
 byId("client-import-file").addEventListener("change", (event) => importClientsFile(event.target.files[0]));
 byId("export-clients-button").addEventListener("click", exportClientsCsv);
@@ -912,6 +997,11 @@ byId("brand-home").addEventListener("click", (event) => {
   navigate("overview");
 });
 document.addEventListener("click", async (event) => {
+  const editClientButton = event.target.closest("[data-client-edit]");
+  if (editClientButton) {
+    openClientModal(editClientButton.dataset.clientEdit);
+    return;
+  }
   const clientButton = event.target.closest("[data-client-action]");
   if (clientButton) {
     await removeClient(clientButton.dataset.clientAction);
@@ -920,6 +1010,11 @@ document.addEventListener("click", async (event) => {
   const pdfButton = event.target.closest("[data-invoice-pdf]");
   if (pdfButton) {
     downloadInvoicePdf(pdfButton.dataset.invoicePdf);
+    return;
+  }
+  const editInvoiceButton = event.target.closest("[data-invoice-edit]");
+  if (editInvoiceButton) {
+    openInvoiceModal(editInvoiceButton.dataset.invoiceEdit);
     return;
   }
   const deleteButton = event.target.closest("[data-invoice-delete]");

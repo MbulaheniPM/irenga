@@ -44,6 +44,15 @@ class TestD1 {
 
   async first(sql, values) {
     sql = sql.replace(/\s+/g, " ").trim();
+    if (sql.includes("FROM clients WHERE business_id = ? AND id = ?")) {
+      const client = this.clients.find((item) => item.business_id === values[0] && item.id === values[1]);
+      return client ? { id: client.id } : null;
+    }
+    if (sql.includes("FROM invoices WHERE business_id = ? AND invoice_number = ?")) {
+      return this.invoices.some((item) => item.business_id === values[0] && item.invoice_number === values[1])
+        ? { 1: 1 }
+        : null;
+    }
     if (sql.includes("INSERT INTO auth_rate_limits")) {
       const [key, window] = values;
       const previous = this.limits.get(key);
@@ -121,6 +130,42 @@ class TestD1 {
 
   async run(sql, values) {
     sql = sql.replace(/\s+/g, " ").trim();
+    if (sql.includes("INSERT OR IGNORE INTO clients")) {
+      const [id, business_id, name, email, phone, company] = values;
+      const duplicate = email && this.clients.some((item) =>
+        item.business_id === business_id && item.email.toLowerCase() === email.toLowerCase());
+      if (duplicate) return { meta: { changes: 0 } };
+      this.clients.push({ id, business_id, name, email, phone, company });
+      return { meta: { changes: 1 } };
+    }
+    if (sql.includes("UPDATE clients SET name = ?, email = ?, phone = ?, company = ?")) {
+      const [name, email, phone, company, businessId, clientId] = values;
+      const duplicate = email && this.clients.some((item) =>
+        item.business_id === businessId && item.id !== clientId && item.email.toLowerCase() === email.toLowerCase());
+      if (duplicate) throw new Error("UNIQUE constraint failed: clients.business_id, clients.email");
+      const client = this.clients.find((item) => item.business_id === businessId && item.id === clientId);
+      if (client) Object.assign(client, { name, email, phone, company });
+      return { meta: { changes: client ? 1 : 0 } };
+    }
+    if (sql.includes("UPDATE invoices SET client_id = ?, issued_date = ?, due_date = ?")) {
+      const [client_id, issued_date, due_date, total_cents, vat_included, note, businessId, invoiceNumber] = values;
+      const invoice = this.invoices.find((item) =>
+        item.business_id === businessId && item.invoice_number === invoiceNumber);
+      if (invoice) Object.assign(invoice, { client_id, issued_date, due_date, total_cents, vat_included, note });
+      return { meta: { changes: invoice ? 1 : 0 } };
+    }
+    if (sql.includes("DELETE FROM invoice_items WHERE business_id = ? AND invoice_number = ?")) {
+      const [businessId, invoiceNumber] = values;
+      const previousCount = this.items.length;
+      this.items = this.items.filter((item) =>
+        item.business_id !== businessId || item.invoice_number !== invoiceNumber);
+      return { meta: { changes: previousCount - this.items.length } };
+    }
+    if (sql.includes("INSERT INTO invoice_items")) {
+      const [id, business_id, invoice_number, position, name, quantity, price_cents] = values;
+      this.items.push({ id, business_id, invoice_number, position, name, quantity, price_cents });
+      return { meta: { changes: 1 } };
+    }
     if (sql.includes("INSERT INTO businesses")) {
       const [id, name] = values;
       this.businesses.set(id, { id, name });
@@ -234,6 +279,36 @@ function authRequest(path, body, ip = "198.51.100.12") {
     },
     body: JSON.stringify(body)
   });
+}
+
+function businessRequest(path, method, cookie, body) {
+  return new Request(`https://irenga.test${path}`, {
+    method,
+    headers: {
+      Origin: "https://irenga.test",
+      Cookie: cookie,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(body)
+  });
+}
+
+async function loginDemo(db) {
+  const demoBusinessId = "irenga-demo-business";
+  db.businesses.set(demoBusinessId, { id: demoBusinessId, name: "irenga Demo Workspace" });
+  db.users.set("demo@irenga.invalid", {
+    id: "irenga-demo-user",
+    business_id: demoBusinessId,
+    name: "irenga Demo",
+    email: "demo@irenga.invalid",
+    email_verified: 1
+  });
+  const response = await worker.fetch(authRequest("/api/auth/login", {
+    email: "irenga.demo",
+    password: "DemoAccess2026"
+  }), { DB: db });
+  assert.equal(response.status, 200);
+  return response.headers.get("Set-Cookie").split(";")[0];
 }
 
 test("signup verifies email before issuing a session and reset invalidates sessions", async () => {
@@ -374,6 +449,142 @@ test("shared demo login is available without email and reads only its own worksp
     password: "not-the-demo-password"
   }), { DB: db });
   assert.equal(wrongPassword.status, 401);
+});
+
+test("customers can be edited only within the signed-in business", async () => {
+  const db = new TestD1();
+  const cookie = await loginDemo(db);
+  db.clients.push(
+    { id: "client-1", business_id: "irenga-demo-business", name: "Before", email: "old@example.test", phone: "", company: "" },
+    { id: "client-duplicate", business_id: "irenga-demo-business", name: "Existing", email: "existing@example.test", phone: "", company: "" },
+    { id: "client-2", business_id: "another-business", name: "Private", email: "private@example.test", phone: "", company: "" }
+  );
+  const update = await worker.fetch(businessRequest("/api/clients/client-1", "PATCH", cookie, {
+    name: "Updated Customer",
+    email: "updated@example.test",
+    phone: "+27 11 123 4567",
+    company: "Updated Company"
+  }), { DB: db });
+  assert.equal(update.status, 200, await update.clone().text());
+  assert.deepEqual(db.clients[0], {
+    id: "client-1",
+    business_id: "irenga-demo-business",
+    name: "Updated Customer",
+    email: "updated@example.test",
+    phone: "+27 11 123 4567",
+    company: "Updated Company"
+  });
+  const invalid = await worker.fetch(businessRequest("/api/clients/client-1", "PATCH", cookie, {
+    name: "Updated Customer",
+    email: "not-an-email",
+    phone: "",
+    company: ""
+  }), { DB: db });
+  assert.equal(invalid.status, 400);
+  const duplicateEmail = await worker.fetch(businessRequest("/api/clients/client-1", "PATCH", cookie, {
+    name: "Updated Customer",
+    email: "existing@example.test",
+    phone: "",
+    company: ""
+  }), { DB: db });
+  assert.equal(duplicateEmail.status, 409);
+  const otherBusiness = await worker.fetch(businessRequest("/api/clients/client-2", "PATCH", cookie, {
+    name: "Private",
+    email: "private@example.test",
+    phone: "",
+    company: ""
+  }), { DB: db });
+  assert.equal(otherBusiness.status, 404);
+  assert.equal(db.clients[2].name, "Private");
+});
+
+test("new customers can be created through the invoice client picker endpoint", async () => {
+  const db = new TestD1();
+  const cookie = await loginDemo(db);
+  const response = await worker.fetch(businessRequest("/api/clients", "POST", cookie, {
+    name: "Quick Add Customer",
+    email: "quick@example.test",
+    phone: "",
+    company: ""
+  }), { DB: db });
+  assert.equal(response.status, 201, await response.clone().text());
+  const result = await response.json();
+  assert.ok(result.id);
+  assert.equal(db.clients[0].name, "Quick Add Customer");
+});
+
+test("invoices can be edited without changing their number or payment status", async () => {
+  const db = new TestD1();
+  const cookie = await loginDemo(db);
+  db.clients.push(
+    { id: "client-1", business_id: "irenga-demo-business", name: "Customer", email: "", phone: "", company: "" },
+    { id: "private-client", business_id: "another-business", name: "Private", email: "", phone: "", company: "" }
+  );
+  db.invoices.push({
+    business_id: "irenga-demo-business",
+    invoice_number: "INV-2026-001",
+    client_id: "client-1",
+    issued_date: "2026-01-01",
+    due_date: "2026-01-15",
+    status: "Paid",
+    total_cents: 10000,
+    vat_included: 0,
+    note: "",
+    paid_at: "2026-01-10"
+  }, {
+    business_id: "another-business",
+    invoice_number: "INV-2025-999",
+    client_id: "private-client",
+    issued_date: "2026-01-01",
+    due_date: "2026-01-15",
+    status: "Pending",
+    total_cents: 5000,
+    vat_included: 0,
+    note: "",
+    paid_at: null
+  });
+  db.items.push({
+    id: "old-item",
+    business_id: "irenga-demo-business",
+    invoice_number: "INV-2026-001",
+    position: 0,
+    name: "Old item",
+    quantity: 1,
+    price_cents: 10000
+  });
+  const response = await worker.fetch(businessRequest("/api/invoices/INV-2026-001", "PATCH", cookie, {
+    clientId: "client-1",
+    issued: "2026-02-01",
+    due: "2026-02-14",
+    items: [{ name: "Updated work", qty: 2, price: 100 }],
+    vat: true,
+    note: "Updated terms"
+  }), { DB: db });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal((await response.json()).id, "INV-2026-001");
+  assert.equal(db.invoices[0].total_cents, 23000);
+  assert.equal(db.invoices[0].status, "Paid");
+  assert.equal(db.invoices[0].paid_at, "2026-01-10");
+  assert.deepEqual(db.items.map(({ name, quantity, price_cents }) => ({ name, quantity, price_cents })), [
+    { name: "Updated work", quantity: 2, price_cents: 10000 }
+  ]);
+  const invalidClient = await worker.fetch(businessRequest("/api/invoices/INV-2026-001", "PATCH", cookie, {
+    clientId: "private-client",
+    issued: "2026-02-01",
+    due: "2026-02-14",
+    items: [{ name: "Updated work", qty: 1, price: 100 }],
+    vat: false
+  }), { DB: db });
+  assert.equal(invalidClient.status, 400);
+  const otherBusinessInvoice = await worker.fetch(businessRequest("/api/invoices/INV-2025-999", "PATCH", cookie, {
+    clientId: "client-1",
+    issued: "2026-02-01",
+    due: "2026-02-14",
+    items: [{ name: "Updated work", qty: 1, price: 100 }],
+    vat: false
+  }), { DB: db });
+  assert.equal(otherBusinessInvoice.status, 404);
+  assert.equal(db.invoices[1].total_cents, 5000);
 });
 
 test("invoice deletion removes its line items and cannot affect another business", async () => {

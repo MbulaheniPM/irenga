@@ -20,7 +20,9 @@ This is intentionally public demo access, not a private account. Never enter rea
 
 ## Invoices and price list
 
-Add your own services or products from the price list, or type a one-off item directly on an invoice. Invoice actions let you update payment status, print or save a PDF, and permanently delete an invoice. The PDF action opens the browser print dialog; choose **Save as PDF** there. It includes the customer, dates, line items, subtotal, VAT, and total.
+Add your own services or products from the price list, or type a one-off item directly on an invoice. Create customers from the customer page, or add one directly in the invoice form and select them immediately. Customer cards let you edit names and contact details.
+
+Invoices can be edited without changing their invoice number or payment status. Invoice actions also let you update payment status, print or save a PDF, and permanently delete an invoice. The PDF action opens the browser print dialog; choose **Save as PDF** there. It includes the customer, dates, line items, subtotal, VAT, and total.
 
 Deleting an invoice is permanent and also removes its line items. The linked customer remains in the customer list.
 

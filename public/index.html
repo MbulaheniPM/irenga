@@ -236,10 +236,24 @@
         <div class="modal-header"><div><p class="eyebrow">LET’S MAKE IT OFFICIAL</p><h2 id="modal-title">Create an invoice</h2></div><button class="close-button" id="close-modal" aria-label="Close dialog">×</button></div>
         <form id="invoice-form">
           <div class="form-grid">
-            <label class="field field-wide">Client<select id="invoice-client" required><option value="">Choose a client</option></select></label>
+            <div class="field field-wide invoice-client-picker">
+              <label for="invoice-client">Client</label>
+              <div class="invoice-client-controls"><select id="invoice-client" required><option value="">Choose a client</option></select><button class="text-button" type="button" id="toggle-invoice-client-create">＋ Add new customer</button></div>
+            </div>
             <label class="field">Issue date<input id="invoice-date" type="date" required></label>
             <label class="field">Due date<input id="invoice-due" type="date" required></label>
           </div>
+          <section class="invoice-quick-client hidden" id="invoice-quick-client" aria-label="Add a customer">
+            <strong>New customer</strong>
+            <div class="form-grid">
+              <label class="field field-wide">Customer name<input id="invoice-new-client-name" type="text" maxlength="120"></label>
+              <label class="field">Email address<input id="invoice-new-client-email" type="email" maxlength="254"></label>
+              <label class="field">Phone number<input id="invoice-new-client-phone" type="tel" maxlength="40"></label>
+              <label class="field field-wide">Company or category<input id="invoice-new-client-company" type="text" maxlength="120"></label>
+            </div>
+            <div class="form-error hidden" id="invoice-new-client-error" role="alert"></div>
+            <div class="invoice-quick-client-actions"><button class="button button-secondary" type="button" id="cancel-invoice-client-create">Cancel</button><button class="button button-primary" type="button" id="save-invoice-client-create">Save and select customer</button></div>
+          </section>
           <div class="line-items-heading"><span>ITEM</span><span>QTY</span><span>PRICE</span><span></span></div>
           <div id="invoice-items"></div>
           <datalist id="invoice-service-options"></datalist>
@@ -251,7 +265,7 @@
           </div>
           <label class="field notes-field">Note to client <textarea id="invoice-note" rows="2" placeholder="Thanks for your business!"></textarea></label>
           <div class="form-error hidden" id="form-error" role="alert"></div>
-          <div class="modal-actions"><button type="button" class="button button-secondary" id="save-draft-button">Save as draft</button><button type="submit" class="button button-primary">Create invoice <span>→</span></button></div>
+          <div class="modal-actions"><button type="button" class="button button-secondary" id="save-draft-button">Save as draft</button><button type="submit" class="button button-primary" id="save-invoice-button">Create invoice <span>→</span></button></div>
         </form>
       </section>
     </div>
@@ -282,7 +296,7 @@
           <label class="field">Phone number<input id="client-phone" type="tel" maxlength="40"></label>
           <label class="field">Company or category<input id="client-company" type="text" maxlength="120"></label>
           <div class="form-error hidden" id="client-form-error" role="alert"></div>
-          <div class="modal-actions"><button type="button" class="button button-secondary" id="cancel-client-modal">Cancel</button><button type="submit" class="button button-primary">Save customer</button></div>
+          <div class="modal-actions"><button type="button" class="button button-secondary" id="cancel-client-modal">Cancel</button><button type="submit" class="button button-primary" id="save-client-button">Save customer</button></div>
         </form>
       </section>
     </div>

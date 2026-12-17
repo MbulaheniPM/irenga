@@ -437,12 +437,34 @@ async function createClient(request, db, businessId) {
   if (parsed.error) return fail(parsed.error, 400);
   if (!validClient(parsed.value)) return fail("Check the customer name, email, phone, and company fields.");
   const client = normalizeClient(parsed.value);
+  const clientId = crypto.randomUUID();
   const result = await db.prepare(`
     INSERT OR IGNORE INTO clients (id, business_id, name, email, phone, company)
     VALUES (?, ?, ?, ?, ?, ?)
-  `).bind(crypto.randomUUID(), businessId, client.name, client.email, client.phone, client.company).run();
+  `).bind(clientId, businessId, client.name, client.email, client.phone, client.company).run();
   if (!result.meta.changes) return fail("A customer with that email already exists.", 409);
-  return json({ imported: 1 }, 201);
+  return json({ id: clientId, imported: 1 }, 201);
+}
+
+async function updateClient(request, db, businessId, clientId) {
+  const parsed = await readJson(request);
+  if (parsed.error) return fail(parsed.error, 400);
+  if (!validClient(parsed.value)) return fail("Check the customer name, email, phone, and company fields.");
+  const client = normalizeClient(parsed.value);
+  try {
+    const result = await db.prepare(`
+      UPDATE clients
+      SET name = ?, email = ?, phone = ?, company = ?
+      WHERE business_id = ? AND id = ?
+    `).bind(client.name, client.email, client.phone, client.company, businessId, clientId).run();
+    if (!result.meta.changes) return fail("Customer not found.", 404);
+    return json({ updated: true });
+  } catch (error) {
+    if (String(error.message).toLowerCase().includes("clients.business_id")) {
+      return fail("A customer with that email already exists.", 409);
+    }
+    throw error;
+  }
 }
 
 async function importClients(request, db, businessId) {
@@ -536,6 +558,45 @@ async function createInvoice(request, db, businessId) {
   return json({ id: invoiceNumber }, 201);
 }
 
+async function updateInvoice(request, db, businessId, invoiceNumber) {
+  const parsed = await readJson(request);
+  if (parsed.error) return fail(parsed.error, 400);
+  const body = parsed.value;
+  if (!body || typeof body.clientId !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.issued)
+      || !/^\d{4}-\d{2}-\d{2}$/.test(body.due) || body.due < body.issued
+      || !Array.isArray(body.items) || body.items.length < 1 || body.items.length > 50
+      || body.items.some((item) => !item || !validText(item.name, 160, true)
+        || !Number.isInteger(item.qty) || item.qty < 1 || item.qty > 100_000
+        || !Number.isFinite(item.price) || item.price < 0 || item.price > 1_000_000_000)
+      || (body.note !== undefined && !validText(body.note, 2000))) {
+    return fail("Check the invoice dates, customer, and line items.");
+  }
+  const client = await db.prepare("SELECT id FROM clients WHERE business_id = ? AND id = ?")
+    .bind(businessId, body.clientId).first();
+  if (!client) return fail("Choose a customer in your account.", 400);
+  const invoice = await db.prepare("SELECT 1 FROM invoices WHERE business_id = ? AND invoice_number = ?")
+    .bind(businessId, invoiceNumber).first();
+  if (!invoice) return fail("Invoice not found.", 404);
+  const subtotalCents = body.items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
+  const vat = body.vat === true;
+  const totalCents = subtotalCents + (vat ? Math.round(subtotalCents * 0.15) : 0);
+  const statements = [
+    db.prepare(`
+      UPDATE invoices
+      SET client_id = ?, issued_date = ?, due_date = ?, total_cents = ?, vat_included = ?, note = ?
+      WHERE business_id = ? AND invoice_number = ?
+    `).bind(body.clientId, body.issued, body.due, totalCents, Number(vat), (body.note || "").trim(), businessId, invoiceNumber),
+    db.prepare("DELETE FROM invoice_items WHERE business_id = ? AND invoice_number = ?")
+      .bind(businessId, invoiceNumber),
+    ...body.items.map((item, position) => db.prepare(`
+      INSERT INTO invoice_items (id, business_id, invoice_number, position, name, quantity, price_cents)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).bind(crypto.randomUUID(), businessId, invoiceNumber, position, item.name.trim(), item.qty, Math.round(item.price * 100)))
+  ];
+  await db.batch(statements);
+  return json({ updated: true, id: invoiceNumber });
+}
+
 async function setInvoiceStatus(request, db, businessId, invoiceNumber) {
   const parsed = await readJson(request);
   if (parsed.error) return fail(parsed.error, 400);
@@ -609,6 +670,9 @@ async function handleApi(request, env, ctx) {
   if (method === "POST" && path === "/api/services") return createService(request, env.DB, context.business_id);
   if (method === "POST" && path === "/api/invoices") return createInvoice(request, env.DB, context.business_id);
   const clientMatch = path.match(/^\/api\/clients\/([^/]+)$/);
+  if (method === "PATCH" && clientMatch) {
+    return updateClient(request, env.DB, context.business_id, decodeURIComponent(clientMatch[1]));
+  }
   if (method === "DELETE" && clientMatch) {
     return removeClient(env.DB, context.business_id, decodeURIComponent(clientMatch[1]));
   }
@@ -617,6 +681,9 @@ async function handleApi(request, env, ctx) {
     return setInvoiceStatus(request, env.DB, context.business_id, decodeURIComponent(invoiceStatusMatch[1]));
   }
   const invoiceMatch = path.match(/^\/api\/invoices\/([^/]+)$/);
+  if (method === "PATCH" && invoiceMatch) {
+    return updateInvoice(request, env.DB, context.business_id, decodeURIComponent(invoiceMatch[1]));
+  }
   if (method === "DELETE" && invoiceMatch) {
     return deleteInvoice(env.DB, context.business_id, decodeURIComponent(invoiceMatch[1]));
   }
