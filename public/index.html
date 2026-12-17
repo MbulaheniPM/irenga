@@ -141,10 +141,13 @@
             <article class="panel trend-panel">
               <div class="panel-heading">
                 <div><h2>Revenue over time</h2><p>Invoice totals issued and paid over the last six months</p></div>
-                <div class="chart-legend"><span class="legend-issued"></span>Issued <span class="legend-paid"></span>Paid</div>
+                <div class="chart-legend" aria-label="Chart legend: blue bars show invoice value issued and pink bars show invoice value paid">
+                  <span class="legend-item"><i class="legend-issued"></i><b>Issued</b></span>
+                  <span class="legend-item"><i class="legend-paid"></i><b>Paid</b></span>
+                </div>
               </div>
               <div class="trend-chart-wrap"><svg id="overview-chart" viewBox="0 0 760 220" role="img" aria-label="Monthly issued and paid invoice totals"></svg></div>
-              <p class="chart-note">Compare invoice value issued with value marked paid.</p>
+              <p class="chart-note">Blue bars show invoice value issued; pink bars show invoice value marked paid.</p>
             </article>
 
             <aside class="right-column dashboard-side">
